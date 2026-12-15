@@ -1,0 +1,305 @@
+{
+  "info": {
+    "name": "Kreativa Student App — API Collection",
+    "description": "Semua API yang dipakai aplikasi web siswa (Next.js). studentId selalu dari session, jangan dikirim di body.\n\n## Auth untuk web (sudah ada)\nNextAuth v4, strategy JWT, cookie httpOnly, maxAge 30 hari.\n- Cookie HTTPS: `__Secure-next-auth.session-token`\n- Cookie HTTP: `next-auth.session-token`\nLogin hanya Google SSO. Email harus cocok dengan `core_users.email` dan `core_students.enrollment_status = 'active'`.\n\n## Auth React Native\n`POST /api/auth/mobile/google` menukar Google idToken atau accessToken menjadi JWT (secret sama dengan cookie web, 30 hari). Kirim `Authorization: Bearer {{accessToken}}` (auth collection). Cookie web tetap dipakai jika Bearer tidak ada. Logout: buang token di perangkat. Profil: `GET /api/profile`.\n\n## Error shape (semua route terlindungi)\n```json\n{ \"error\": \"Unauthorized\", \"code\": \"UNAUTHORIZED\" }\n```\nKode: UNAUTHORIZED 401, INVALID_INPUT 400, SESSION_EXPIRED 404, NOT_FOUND 404, ALREADY_SUBMITTED 400, INTERNAL_ERROR 500.\n\n## Quiz flow\n1. POST /api/quiz/session/start { subjectId }\n2. GET /api/quiz/next?subjectId=\n3. POST /api/quiz/submit\n4. Ulangi 2–3 sampai `done: true` (10 soal)\n5. POST /api/quiz/session/end { subjectId }\n`/api/quiz/next` TIDAK pernah mengembalikan correct_answer.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "subjectId", "value": "1" },
+    { "key": "testId", "value": "101" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "00 — Auth mobile (Bearer)",
+      "description": "Sama seperti kreativa_public_portal, role siswa. Simpan accessToken ke variabel collection, lalu pakai header Bearer di request lain.",
+      "item": [
+        {
+          "name": "POST /api/auth/mobile/google",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"<Google Sign-In idToken>\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/mobile/google",
+            "description": "Body alternatif: `{ \"accessToken\": \"<Google OAuth access token>\" }`.\n\nExpected 200:\n```json\n{\n  \"tokenType\": \"Bearer\",\n  \"accessToken\": \"eyJ...\",\n  \"expiresIn\": 2592000,\n  \"user\": {\n    \"studentId\": 42,\n    \"schoolId\": 1,\n    \"email\": \"alya@sekolah.sch.id\",\n    \"fullName\": \"Alya Putri\",\n    \"photoUrl\": \"https://lh3.googleusercontent.com/a/photo\"\n  }\n}\n```\n400: `{ \"error\": \"idToken or accessToken is required\", \"code\": \"INVALID_INPUT\" }`\n401: `{ \"error\": \"Invalid Google token\", \"code\": \"UNAUTHORIZED\" }` (token buruk, email belum verified, atau audience tidak diizinkan)\n403: `{ \"error\": \"Account not registered\", \"code\": \"ACCOUNT_NOT_REGISTERED\" }` (bukan siswa aktif)\n\nProfil setelah login: `GET /api/profile` dengan header `Authorization: Bearer {{accessToken}}`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 — Auth web (NextAuth, sudah ada)",
+      "item": [
+        {
+          "name": "GET /api/auth/session",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/session",
+            "description": "Bawaan NextAuth. Butuh cookie session.\n\nLogged in 200:\n```json\n{\n  \"user\": {\n    \"name\": \"Alya Putri\",\n    \"email\": \"alya@sekolah.sch.id\",\n    \"image\": \"https://lh3.googleusercontent.com/a/photo\",\n    \"studentId\": 42,\n    \"schoolId\": 1,\n    \"fullName\": \"Alya Putri\",\n    \"photoUrl\": \"https://lh3.googleusercontent.com/a/photo\"\n  },\n  \"expires\": \"2026-10-30T06:00:00.000Z\"\n}\n```\nBelum login 200 dengan body kosong `{}`."
+          }
+        },
+        {
+          "name": "GET /api/auth/providers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/providers",
+            "description": "Expected 200:\n```json\n{\n  \"google\": {\n    \"id\": \"google\",\n    \"name\": \"Google\",\n    \"type\": \"oauth\",\n    \"signinUrl\": \"http://localhost:3000/api/auth/signin/google\",\n    \"callbackUrl\": \"http://localhost:3000/api/auth/callback/google\"\n  }\n}\n```"
+          }
+        },
+        {
+          "name": "GET /api/auth/csrf",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/csrf",
+            "description": "Expected 200: `{ \"csrfToken\": \"<token>\" }`. Dipakai form sign-in/sign-out web."
+          }
+        },
+        {
+          "name": "POST /api/auth/signout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "csrfToken", "value": "<dari GET /api/auth/csrf>" },
+                { "key": "callbackUrl", "value": "{{baseUrl}}/login" },
+                { "key": "json", "value": "true" }
+              ]
+            },
+            "url": "{{baseUrl}}/api/auth/signout",
+            "description": "Menghapus cookie session. Expected 200: `{ \"url\": \"http://localhost:3000/login\" }`."
+          }
+        },
+        {
+          "name": "GET /api/auth/impersonate",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/impersonate?token={{loginAsToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "impersonate"],
+              "query": [{ "key": "token", "value": "{{loginAsToken}}", "description": "JWT login-as dari admin, audience kal" }]
+            },
+            "description": "Login-as dari panel admin. Bukan untuk app siswa.\nSukses: 302 ke `/` + Set-Cookie session.\nGagal (token kosong/invalid/siswa tidak aktif): 302 ke `/login?error=ImpersonationFailed`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Portal theme (publik, tanpa auth)",
+      "item": [
+        {
+          "name": "GET /api/portal-theme",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/portal-theme?host=kreativaglobal",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portal-theme"],
+              "query": [{ "key": "host", "value": "kreativaglobal", "description": "localhost / 127.0.0.1 dinormalisasi ke kreativaglobal. talentajuara dikenali terpisah." }]
+            },
+            "description": "Dipakai halaman login. Tidak butuh session. Error DB tetap mengembalikan default (200).\n\nExpected 200:\n```json\n{\n  \"logoUrl\": \"https://.../logo-ken-full.png\",\n  \"secondaryLogoUrl\": \"https://.../logo-ken-full.png\",\n  \"primaryColor\": \"#6c34c1\",\n  \"secondaryColor\": \"#5001b2\",\n  \"faviconUrl\": \"https://.../logo-ken-full.png\",\n  \"portalTitle\": \"Kreativa — Adaptive Learning\"\n}\n```"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Dashboard",
+      "description": "Halaman beranda memakai GET /api/dashboard/all (satu round-trip). Route stats/activity/trend/blooms tetap ada dan bisa dipakai terpisah.",
+      "item": [
+        {
+          "name": "GET /api/dashboard/all",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}", "disabled": true }],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/all?days=7",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard", "all"],
+              "query": [{ "key": "days", "value": "7", "description": "1–30, default 7. Hanya memengaruhi activity." }]
+            },
+            "description": "Expected 200:\n```json\n{\n  \"subjects\": {\n    \"subjects\": [\n      {\n        \"id\": 1,\n        \"name\": \"Matematika\",\n        \"nameEn\": \"Mathematics\",\n        \"nameId\": \"Matematika\",\n        \"mastery\": 0.62,\n        \"theta\": 0.62,\n        \"recentTests\": [{ \"date\": \"2026-09-28T10:00:00.000Z\", \"score\": 420, \"mastery\": 0.62 }],\n        \"blooms\": { \"C1\": 80, \"C2\": 60, \"C3\": 40, \"C4\": 0, \"C5\": 0, \"C6\": 0 }\n      }\n    ]\n  },\n  \"stats\": {\n    \"totalTests\": 12,\n    \"totalScore\": 4800,\n    \"totalQAnswered\": 90,\n    \"weekScore\": 860,\n    \"avgScore\": 400,\n    \"bestStreak\": 7,\n    \"ovr\": 58\n  },\n  \"activity\": {\n    \"activity\": [\n      { \"day\": \"Sen\", \"score\": 120, \"questions\": 10 }\n    ]\n  },\n  \"trend\": {\n    \"weeks\": 5,\n    \"trend\": [\n      {\n        \"subjectId\": 1,\n        \"subjectName\": \"Matematika\",\n        \"nameEn\": \"Mathematics\",\n        \"nameId\": \"Matematika\",\n        \"points\": [0.4, 0.45, 0.5, 0.55, 0.62]\n      }\n    ]\n  },\n  \"history\": {\n    \"history\": [\n      {\n        \"id\": 101,\n        \"subjectId\": 1,\n        \"subjectName\": \"Matematika\",\n        \"nameEn\": \"Mathematics\",\n        \"nameId\": \"Matematika\",\n        \"score\": 420,\n        \"mastery\": 0.62,\n        \"endedAt\": \"2026-09-28T10:12:00.000Z\",\n        \"total\": 10,\n        \"correct\": 7\n      }\n    ]\n  },\n  \"leaderboard\": {\n    \"leaderboard\": [\n      { \"rank\": 1, \"studentId\": 7, \"name\": \"Bima\", \"score\": 9200, \"isCurrentUser\": false }\n    ],\n    \"myRank\": { \"rank\": 14, \"studentId\": 42, \"name\": \"Alya Putri\", \"score\": 4800, \"isCurrentUser\": true }\n  }\n}\n```\n`blooms` adalah persen benar per level Bloom (0–100). `ovr` adalah rata-rata mastery terbaru × 100. `mastery`/`theta` skala 0–1."
+          }
+        },
+        {
+          "name": "GET /api/dashboard/stats",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/dashboard/stats",
+            "description": "Expected 200:\n```json\n{\n  \"totalTests\": 12,\n  \"totalScore\": 4800,\n  \"totalQAnswered\": 90,\n  \"weekScore\": 860,\n  \"avgScore\": 400,\n  \"bestStreak\": 7,\n  \"ovr\": 58\n}\n```"
+          }
+        },
+        {
+          "name": "GET /api/dashboard/activity",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/activity?days=7",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard", "activity"],
+              "query": [{ "key": "days", "value": "7", "description": "1–30, timezone Asia/Jakarta. Label: Min Sen Sel Rab Kam Jum Sab" }]
+            },
+            "description": "Expected 200:\n```json\n{\n  \"activity\": [\n    { \"day\": \"Rab\", \"score\": 0, \"questions\": 0 },\n    { \"day\": \"Kam\", \"score\": 310, \"questions\": 10 }\n  ]\n}\n```"
+          }
+        },
+        {
+          "name": "GET /api/dashboard/trend",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/dashboard/trend",
+            "description": "5 minggu. `points` adalah mastery 0–1 (carry-forward jika minggu kosong). `subjectStats.mastery` sudah × 100.\n\nExpected 200:\n```json\n{\n  \"weeks\": 5,\n  \"trend\": [\n    {\n      \"subjectId\": 1,\n      \"subjectName\": \"Matematika\",\n      \"nameEn\": \"Mathematics\",\n      \"nameId\": \"Matematika\",\n      \"points\": [0.4, 0.4, 0.5, 0.55, 0.62]\n    }\n  ],\n  \"subjectStats\": [\n    {\n      \"subjectId\": 1,\n      \"subjectName\": \"Matematika\",\n      \"nameEn\": \"Mathematics\",\n      \"nameId\": \"Matematika\",\n      \"theta\": 0.62,\n      \"mastery\": 62\n    }\n  ]\n}\n```"
+          }
+        },
+        {
+          "name": "GET /api/dashboard/blooms",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/blooms?subjectId={{subjectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard", "blooms"],
+              "query": [{ "key": "subjectId", "value": "{{subjectId}}", "description": "Opsional. Kosongkan untuk agregat semua mapel.", "disabled": false }]
+            },
+            "description": "Expected 200:\n```json\n{\n  \"blooms\": { \"C1\": 80, \"C2\": 60, \"C3\": 40, \"C4\": 20, \"C5\": 0, \"C6\": 0 }\n}\n```\nNilai = persen jawaban benar pada level itu."
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Subjects",
+      "item": [
+        {
+          "name": "GET /api/subjects",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/subjects",
+            "description": "Daftar mapel + mastery terakhir + 3 tes terakhir + bloom. Cache Redis 5 menit per siswa.\n\nExpected 200:\n```json\n{\n  \"subjects\": [\n    {\n      \"id\": 1,\n      \"name\": \"Matematika\",\n      \"nameEn\": \"Mathematics\",\n      \"nameId\": \"Matematika\",\n      \"mastery\": 0.62,\n      \"theta\": 0.62,\n      \"recentTests\": [\n        { \"date\": \"2026-09-28T10:00:00.000Z\", \"score\": 420, \"mastery\": 0.62 }\n      ],\n      \"blooms\": { \"C1\": 80, \"C2\": 60, \"C3\": 40, \"C4\": 0, \"C5\": 0, \"C6\": 0 }\n    }\n  ]\n}\n```"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Quiz",
+      "item": [
+        {
+          "name": "POST /api/quiz/session/start",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"subjectId\": 1\n}" },
+            "url": "{{baseUrl}}/api/quiz/session/start",
+            "description": "Membuat sesi 10 soal, atau melanjutkan sesi aktif di Redis (TTL 2 jam). `theta` awal = mastery tes terakhir, atau 0.\n\nExpected 200 sesi baru (`resumed: false`) atau lanjut (`resumed: true`):\n```json\n{\n  \"resumed\": false,\n  \"session\": {\n    \"sessionId\": 101,\n    \"studentId\": 42,\n    \"subjectId\": 1,\n    \"classId\": 12,\n    \"academicYearId\": 3,\n    \"levelGradeId\": 10,\n    \"gradeBand\": \"Grade 10-12\",\n    \"theta\": 0.62,\n    \"startTheta\": 0.62,\n    \"streak\": 0,\n    \"maxStreak\": 0,\n    \"score\": 0,\n    \"correctCount\": 0,\n    \"answeredCount\": 0,\n    \"totalLimit\": 10,\n    \"startedAt\": 1759219200000,\n    \"questionsAnswered\": []\n  }\n}\n```\n400: `{ \"error\": \"Subject ID is required\", \"code\": \"INVALID_INPUT\" }`"
+          }
+        },
+        {
+          "name": "GET /api/quiz/next",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/quiz/next?subjectId={{subjectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "quiz", "next"],
+              "query": [{ "key": "subjectId", "value": "{{subjectId}}" }]
+            },
+            "description": "Soal berikutnya. TIDAK ada correct_answer.\n\nExpected 200:\n```json\n{\n  \"done\": false,\n  \"question\": {\n    \"id\": 8801,\n    \"text\": \"Hasil dari 12 × 8 adalah ...\",\n    \"options\": [\"96\", \"86\", \"108\", \"84\"],\n    \"difficulty\": 0.32,\n    \"bloomsTaxonomy\": \"C1-Remember\",\n    \"hints\": [\"Kalikan puluhan dulu\"],\n    \"questionType\": \"multiple_choice\",\n    \"chartType\": null,\n    \"chartData\": null,\n    \"illustrationUrl\": null,\n    \"subTopic\": \"Perkalian\"\n  },\n  \"progress\": { \"current\": 1, \"total\": 10, \"theta\": 0.62 }\n}\n```\n`questionType`: `multiple_choice` | `true_false` | `short_answer`.\n`chartType`: `recharts_bar` | `recharts_pie` | `recharts_scatter` | `recharts_line` | null.\nOpsi multiple choice diacak. Untuk true_false, options biasanya `[\"True\",\"False\"]` atau kosong — kirim teks jawaban.\n\nSelesai / pool habis 200: `{ \"done\": true }`\n404: `{ \"error\": \"Session not found\", \"code\": \"SESSION_EXPIRED\" }`\n400: `{ \"error\": \"Invalid subject\", \"code\": \"INVALID_INPUT\" }`"
+          }
+        },
+        {
+          "name": "POST /api/quiz/submit",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subjectId\": 1,\n  \"questionId\": 8801,\n  \"answer\": \"96\",\n  \"timeTaken\": 18,\n  \"timedOut\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/quiz/submit",
+            "description": "Evaluasi di server. `answer` untuk multiple choice: teks opsi YANG DITAMPILKAN (bukan index), atau index string jika client mengirim index — server menerima keduanya untuk MC. `timeTaken` detik, di-clamp 0–60. `timedOut: true` atau answer kosong = salah.\n\nSample payload timeout:\n```json\n{ \"subjectId\": 1, \"questionId\": 8801, \"answer\": \"\", \"timeTaken\": 60, \"timedOut\": true }\n```\n\nExpected 200 benar:\n```json\n{\n  \"isCorrect\": true,\n  \"score\": 48,\n  \"streak\": 3,\n  \"theta\": 0.66,\n  \"explanation\": \"12 × 8 = 96.\",\n  \"hints\": [\"Kalikan puluhan dulu\"],\n  \"correctAnswer\": \"96\",\n  \"done\": false,\n  \"progress\": { \"current\": 3, \"total\": 10, \"theta\": 0.66 }\n}\n```\nSkor: base = difficulty × 100; bonus waktu sisa >50s +50%, >40s +30%, >20s +10%; streak ≥10 ×2, ≥5 ×1.5, ≥3 ×1.25. Salah = 0.\nSoal terakhir: `done: true` — lalu panggil session/end.\n\n400 ALREADY_SUBMITTED / INVALID_INPUT. 404 SESSION_EXPIRED atau NOT_FOUND."
+          }
+        },
+        {
+          "name": "POST /api/quiz/session/end",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"subjectId\": 1\n}" },
+            "url": "{{baseUrl}}/api/quiz/session/end",
+            "description": "Flush skor ke DB, update leaderboard, hapus sesi Redis. Panggil sekali setelah `done: true`.\n\nExpected 200:\n```json\n{\n  \"sessionId\": 101,\n  \"totalScore\": 640,\n  \"correctCount\": 7,\n  \"totalQuestions\": 10,\n  \"maxStreak\": 4,\n  \"masteryStart\": 62,\n  \"masteryEnd\": 71,\n  \"theta\": 0.71\n}\n```\n`masteryStart`/`masteryEnd` adalah persen (theta × 100, dibulatkan).\n404: `{ \"error\": \"Session not found or already completed\", \"code\": \"SESSION_EXPIRED\" }`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — History",
+      "item": [
+        {
+          "name": "GET /api/history",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/history?limit=20&offset=0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "history"],
+              "query": [
+                { "key": "limit", "value": "20", "description": "1–100, default 20. Dashboard mini memakai limit=4 lewat /dashboard/all." },
+                { "key": "offset", "value": "0" }
+              ]
+            },
+            "description": "Hanya tes yang `ended_at` terisi.\n\nExpected 200:\n```json\n{\n  \"history\": [\n    {\n      \"id\": 101,\n      \"subjectId\": 1,\n      \"subjectName\": \"Matematika\",\n      \"nameEn\": \"Mathematics\",\n      \"nameId\": \"Matematika\",\n      \"score\": 640,\n      \"mastery\": 0.71,\n      \"endedAt\": \"2026-09-28T10:12:00.000Z\",\n      \"startedAt\": \"2026-09-28T10:00:00.000Z\",\n      \"total\": 10,\n      \"correct\": 7\n    }\n  ]\n}\n```\n400 jika limit/offset bukan angka."
+          }
+        },
+        {
+          "name": "GET /api/history/:testId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/history/{{testId}}",
+            "description": "Detail satu tes milik siswa yang login, plus snapshot jawaban (termasuk kunci — aman karena sesi sudah selesai).\n\nExpected 200:\n```json\n{\n  \"test\": {\n    \"id\": 101,\n    \"subjectId\": 1,\n    \"subjectName\": \"Matematika\",\n    \"nameEn\": \"Mathematics\",\n    \"nameId\": \"Matematika\",\n    \"score\": 640,\n    \"mastery\": 0.71,\n    \"startedAt\": \"2026-09-28T10:00:00.000Z\",\n    \"endedAt\": \"2026-09-28T10:12:00.000Z\",\n    \"total\": 10,\n    \"correct\": 7,\n    \"maxStreak\": 4,\n    \"durationSeconds\": 720\n  },\n  \"answers\": [\n    {\n      \"id\": 9001,\n      \"bankQuestionId\": 8801,\n      \"text\": \"Hasil dari 12 × 8 adalah ...\",\n      \"options\": [\"96\", \"86\", \"108\", \"84\"],\n      \"correctAnswer\": \"96\",\n      \"studentAnswer\": \"96\",\n      \"isCorrect\": true,\n      \"scoreGained\": 48,\n      \"difficulty\": 0.32,\n      \"bloomsTaxonomy\": \"C1-Remember\",\n      \"questionType\": \"multiple_choice\",\n      \"chartType\": null,\n      \"chartData\": null,\n      \"illustrationUrl\": null,\n      \"hints\": [],\n      \"explanation\": \"12 × 8 = 96.\",\n      \"subTopic\": \"Perkalian\",\n      \"answeredAt\": \"2026-09-28T10:01:00.000Z\"\n    }\n  ]\n}\n```\n400 INVALID_INPUT, 404 NOT_FOUND (bukan milik siswa ini)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Leaderboard",
+      "item": [
+        {
+          "name": "GET /api/leaderboard",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/leaderboard?subject=all&period=alltime&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "leaderboard"],
+              "query": [
+                { "key": "subject", "value": "all", "description": "`all` atau subject id angka" },
+                { "key": "period", "value": "alltime", "description": "alltime | weekly | monthly" },
+                { "key": "limit", "value": "50", "description": "1–100, default 50. Mini dashboard memakai 3 via /dashboard/all." }
+              ]
+            },
+            "description": "Skor = jumlah score tes selesai. Siswa dengan total 0 tidak masuk daftar, tapi `myRank` tetap dihitung.\n\nExpected 200:\n```json\n{\n  \"subject\": \"all\",\n  \"period\": \"alltime\",\n  \"leaderboard\": [\n    { \"rank\": 1, \"studentId\": 7, \"name\": \"Bima\", \"score\": 9200, \"isCurrentUser\": false },\n    { \"rank\": 2, \"studentId\": 42, \"name\": \"Alya Putri\", \"score\": 4800, \"isCurrentUser\": true }\n  ],\n  \"myRank\": {\n    \"rank\": 2,\n    \"studentId\": 42,\n    \"name\": \"Alya Putri\",\n    \"score\": 4800,\n    \"isCurrentUser\": true\n  }\n}\n```\n`myRank` bisa null jika siswa belum punya baris ranking."
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Profile",
+      "item": [
+        {
+          "name": "GET /api/profile",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profile",
+            "description": "Expected 200:\n```json\n{\n  \"student\": {\n    \"id\": 42,\n    \"name\": \"Alya Putri\",\n    \"nis\": \"20240042\",\n    \"program\": \"IPA\",\n    \"curriculum\": \"Merdeka\",\n    \"email\": \"alya@sekolah.sch.id\",\n    \"className\": \"X IPA 1\"\n  },\n  \"subjects\": [\n    {\n      \"id\": 1,\n      \"name\": \"Matematika\",\n      \"nameEn\": \"Mathematics\",\n      \"nameId\": \"Matematika\",\n      \"mastery\": 0.62,\n      \"theta\": 0.62\n    }\n  ],\n  \"stats\": {\n    \"totalTests\": 12,\n    \"totalScore\": 4800,\n    \"totalQAnswered\": 90,\n    \"bestStreak\": 7,\n    \"avgScore\": 400,\n    \"ovr\": 58\n  }\n}\n```\n404: `{ \"error\": \"Student not found\", \"code\": \"NOT_FOUND\" }`\nTidak ada endpoint update profil — data siswa read-only dari admin."
+          }
+        }
+      ]
+    }
+  ]
+}

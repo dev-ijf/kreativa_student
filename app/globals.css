@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/*
+  The mockup-driven UI uses inline styles via the `useApp().C` color tokens
+  from `lib/theme.tsx`. We keep a tiny set of CSS variables here only as
+  fallback for any code that still references them.
+*/
+
+:root {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+html, body {
+  height: auto;
+  min-height: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button {
+  font-family: inherit;
+}

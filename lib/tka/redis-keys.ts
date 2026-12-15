@@ -1,0 +1,9 @@
+export const TKA_SESSION_KEY = (sessionId: string) => `tka:session:${sessionId}`;
+export const TKA_SESSION_TTL = 60 * 60 * 2; // 2h
+
+export const TKA_LB_KEY = (runId: number) => `tka:lb:${runId}:alltime`;
+export const TKA_LB_CLASS_KEY = (runId: number, classId: number) =>
+  `tka:lb:${runId}:class:${classId}:alltime`;
+
+export const TKA_STREAK_KEY = (enrollmentId: number) => `tka:streak:${enrollmentId}`;
+export const TKA_STREAK_TTL = 60 * 60 * 25; // 25h
