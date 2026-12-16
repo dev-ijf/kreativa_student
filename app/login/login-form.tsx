@@ -79,14 +79,13 @@ export function LoginForm({ variant }: LoginFormProps) {
     const res = await signIn('credentials', {
       email: email.trim().toLowerCase(),
       password,
-      callbackUrl: '/dashboard',
       redirect: false,
     });
     setLoading(false);
     if (res?.error) {
       setError(ERROR_MESSAGES[res.error] ?? ERROR_MESSAGES.default);
-    } else if (res?.url) {
-      window.location.href = res.url;
+    } else if (res?.ok) {
+      window.location.href = '/dashboard';
     }
   };
 
