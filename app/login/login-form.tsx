@@ -1,8 +1,8 @@
 'use client';
 
-import { signIn, useSession } from 'next-auth/react';
+import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 interface LoginFormProps {
   variant: 'desktop' | 'mobile';
@@ -55,13 +55,6 @@ function Divider() {
 export function LoginForm({ variant }: LoginFormProps) {
   const params     = useSearchParams();
   const urlError   = params.get('error');
-  const { status } = useSession();
-
-  useEffect(() => {
-    if (status === 'authenticated') {
-      window.location.href = '/dashboard';
-    }
-  }, [status]);
 
   const [email,        setEmail]        = useState('');
   const [password,     setPassword]     = useState('');
@@ -83,16 +76,23 @@ export function LoginForm({ variant }: LoginFormProps) {
     if (!canSubmit) return;
     setError(null);
     setLoading(true);
+    // Use redirect:false to catch errors, then redirect manually on success
     const res = await signIn('credentials', {
       email: email.trim().toLowerCase(),
       password,
       redirect: false,
+      callbackUrl: '/dashboard',
     });
     setLoading(false);
-    if (res?.error) {
+    if (!res) {
+      setError(ERROR_MESSAGES.default);
+      return;
+    }
+    if (res.error) {
       setError(ERROR_MESSAGES[res.error] ?? ERROR_MESSAGES.default);
-    } else if (res?.ok) {
-      window.location.href = '/dashboard';
+    } else {
+      // Let NextAuth handle redirect by doing a full navigation to callbackUrl
+      window.location.replace(res.url ?? '/dashboard');
     }
   };
 
