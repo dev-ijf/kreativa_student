@@ -13,12 +13,12 @@ import {
 } from '@/lib/telegram-notify';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_MAX = 20;
 const RATE_LIMIT_WINDOW = 15 * 60; // 15 menit dalam detik
 
-async function checkRateLimit(ip: string): Promise<void> {
-  if (!ip) return;
-  const key = `ratelimit:login:${ip}`;
+async function checkRateLimit(ip: string, email: string): Promise<void> {
+  // Keyed by email so shared proxies don't block all users together
+  const key = `ratelimit:login:${email}:${ip}`;
   const count = await redis.incr(key);
   if (count === 1) await redis.expire(key, RATE_LIMIT_WINDOW);
   if (count > RATE_LIMIT_MAX) {
@@ -61,7 +61,7 @@ export const authOptions: NextAuthOptions = {
           || (req?.headers?.['x-real-ip'] as string)
           || '';
 
-        await checkRateLimit(ip);
+        await checkRateLimit(ip, email);
 
         const rows = await query<{
           password_hash: string | null;
