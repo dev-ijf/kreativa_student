@@ -31,15 +31,15 @@ import {
 
 export interface NavItem {
   id: 'dashboard' | 'tka' | 'leaderboard' | 'profile';
-  icon: string;
+  Icon: LucideIcon;
   route: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', icon: '⊞', route: '/tka/dashboard' },
-  { id: 'tka', icon: '🎯', route: '/tka' },
-  { id: 'leaderboard', icon: '🏆', route: '/tka/leaderboard' },
-  { id: 'profile', icon: '◎', route: '/profile' },
+  { id: 'dashboard', Icon: LayoutDashboard, route: '/tka/dashboard' },
+  { id: 'tka', Icon: Target, route: '/tka' },
+  { id: 'leaderboard', Icon: Trophy, route: '/tka/leaderboard' },
+  { id: 'profile', Icon: UserRound, route: '/profile' },
 ];
 
 function NavRoute({
@@ -761,7 +761,7 @@ export function TopNav() {
                 fontWeight: active ? 600 : 400,
               }}
             >
-              <span>{n.icon}</span>
+              <n.Icon size={fs(18)} aria-hidden />
               <span>{t[n.id]}</span>
             </NavRoute>
           );
@@ -956,7 +956,7 @@ export function BottomNav() {
               background: 'transparent',
             }}
           >
-            <span style={{ fontSize: fs(22) }}>{n.icon}</span>
+            <n.Icon size={fs(22)} aria-hidden />
             {t[n.id]}
           </NavRoute>
         );
