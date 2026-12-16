@@ -1,21 +1,23 @@
 import NextAuth from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 
-// Multi-tenant: detect the actual host from the request so NextAuth uses
-// the correct base URL for CSRF validation and cookie scoping, regardless
-// of which custom domain is being accessed.
-function handler(req: NextRequest) {
-  const forwarded = req.headers.get('x-forwarded-host');
-  const host      = forwarded ? forwarded.split(',')[0].trim() : req.headers.get('host');
-  const proto     = req.headers.get('x-forwarded-proto')?.split(',')[0].trim() ?? 'https';
-
-  if (host) {
-    // Safe per-request override — serverless functions are single-tenant per invocation
-    process.env.NEXTAUTH_URL = `${proto}://${host}`;
-  }
-
-  return NextAuth(authOptions)(req);
+// Multi-tenant: inject the real host into NEXTAUTH_URL before NextAuth
+// processes each request so CSRF validation and cookie scoping use the
+// correct domain (talentajuara.sch.id, kreativaglobal.sch.id, etc.)
+function buildHandler(req: NextRequest) {
+  const host  = req.headers.get('x-forwarded-host')?.split(',')[0].trim()
+             ?? req.headers.get('host')
+             ?? 'localhost';
+  const proto = req.headers.get('x-forwarded-proto')?.split(',')[0].trim() ?? 'https';
+  process.env.NEXTAUTH_URL = `${proto}://${host}`;
+  return NextAuth(authOptions);
 }
 
-export { handler as GET, handler as POST };
+export async function GET(req: NextRequest, ctx: { params: { nextauth: string[] } }) {
+  return buildHandler(req)(req, ctx);
+}
+
+export async function POST(req: NextRequest, ctx: { params: { nextauth: string[] } }) {
+  return buildHandler(req)(req, ctx);
+}
