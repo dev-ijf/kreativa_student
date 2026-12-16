@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { isAnswered } from '@/lib/tka/core';
 
 
 interface ClientItem {
@@ -29,6 +30,10 @@ export default function TkaDiagnosticPage() {
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [currentIdx, setCurrentIdx] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const started = useRef(false);
+  // Saves go out one after another, so an older answer never lands after a newer one
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [result, setResult] = useState<{
     scorePct: number;
     correctItems: number;
@@ -37,6 +42,8 @@ export default function TkaDiagnosticPage() {
   } | null>(null);
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     (async () => {
       try {
         const res = await fetch('/api/tka/diagnostic/start', { method: 'POST' });
@@ -46,9 +53,14 @@ export default function TkaDiagnosticPage() {
           router.back();
           return;
         }
-        const data = await res.json() as { sessionId: string; items: ClientItem[] };
+        const data = await res.json() as { sessionId: string; items: ClientItem[]; answers?: Record<string, unknown> };
+        const saved = data.answers ?? {};
         setSessionId(data.sessionId);
         setItems(data.items);
+        setAnswers(saved);
+        // A resumed test opens at the first question still to be answered
+        const next = data.items.findIndex((i) => !isAnswered(saved[i.id]));
+        setCurrentIdx(next === -1 ? data.items.length - 1 : next);
         setPhase('quiz');
       } catch {
         router.back();
@@ -56,42 +68,50 @@ export default function TkaDiagnosticPage() {
     })();
   }, []);
 
-  const setAnswer = useCallback(async (itemId: string, answer: unknown) => {
+  const setAnswer = useCallback((itemId: string, answer: unknown) => {
     setAnswers((prev) => ({ ...prev, [itemId]: answer }));
     // Autosave
     if (!sessionId) return;
-    try {
-      await fetch('/api/tka/diagnostic/answer', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, itemId, answer }),
-      });
-    } catch {
-      // silent
-    }
+    saveQueue.current = saveQueue.current.then(async () => {
+      try {
+        await fetch('/api/tka/diagnostic/answer', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, itemId, answer }),
+          keepalive: true, // still goes out when the page is being closed
+        });
+      } catch {
+        // Submitting sends every answer again, so a failed save loses nothing
+      }
+    });
   }, [sessionId]);
 
   const handleSubmit = useCallback(async () => {
     if (submitting) return;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       const res = await fetch('/api/tka/diagnostic/end', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId }),
+        body: JSON.stringify({ sessionId, answers }),
       });
+      if (!res.ok) {
+        setSubmitError(res.status === 404 ? tx.sessionExpired : tx.submitFailed);
+        return;
+      }
       const data = await res.json() as typeof result;
       setResult(data);
       setPhase('done');
     } catch {
-      // silent
+      setSubmitError(tx.submitFailed);
     } finally {
       setSubmitting(false);
     }
-  }, [sessionId, submitting]);
+  }, [sessionId, submitting, answers, tx]);
 
   const item = items[currentIdx];
-  const answeredCount = Object.values(answers).filter((a) => a !== null && a !== undefined).length;
+  const answeredCount = Object.values(answers).filter(isAnswered).length;
 
   if (phase === 'loading') {
     return (
@@ -205,9 +225,9 @@ export default function TkaDiagnosticPage() {
                   if (item.itemType === 'multi') {
                     const prev = Array.isArray(answers[item.id]) ? (answers[item.id] as string[]) : [];
                     const next = sel ? prev.filter((k) => k !== opt.key) : [...prev, opt.key];
-                    void setAnswer(item.id, next);
+                    setAnswer(item.id, next);
                   } else {
-                    void setAnswer(item.id, opt.key);
+                    setAnswer(item.id, opt.key);
                   }
                 }}
                 style={{
@@ -235,7 +255,7 @@ export default function TkaDiagnosticPage() {
         <input
           type={item.itemType === 'numeric' ? 'number' : 'text'}
           value={typeof answers[item.id] === 'string' || typeof answers[item.id] === 'number' ? String(answers[item.id]) : ''}
-          onChange={(e) => void setAnswer(item.id, e.target.value)}
+          onChange={(e) => setAnswer(item.id, e.target.value)}
           placeholder={t.typePlaceholder}
           style={{
             width: '100%',
@@ -306,6 +326,23 @@ export default function TkaDiagnosticPage() {
           </button>
         )}
       </div>
+
+      {submitError && (
+        <div
+          role="alert"
+          style={{
+            background: C.redLight,
+            color: C.red,
+            borderRadius: 10,
+            padding: '12px 16px',
+            marginBottom: 16,
+            fontSize: fs(15),
+            lineHeight: 1.45,
+          }}
+        >
+          {submitError}
+        </div>
+      )}
 
       {/* Quick submit button when all answered */}
       {answeredCount >= items.length && currentIdx < items.length - 1 && (

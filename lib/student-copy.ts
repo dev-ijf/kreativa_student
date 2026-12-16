@@ -60,6 +60,8 @@ const id = {
 
   // Diagnostic and practice
   diagnosticDone: 'Diagnostik Selesai!',
+  submitFailed: 'Jawaban belum terkirim. Periksa internetmu, lalu tekan kirim lagi. Jawabanmu masih ada di halaman ini.',
+  sessionExpired: 'Waktu sesi tes ini sudah habis. Muat ulang halaman untuk mulai lagi.',
   questionOf: (n: number, all: number) => `Soal ${n} dari ${all}`,
   previous: 'Sebelumnya', next: 'Berikutnya',
   finishAndSubmit: 'Selesai & Kirim', allAnsweredSubmit: 'Semua Dijawab — Kirim Sekarang',
@@ -133,6 +135,8 @@ const en: typeof id = {
   continueOrRetry: 'Continue / Retry', startTryout: 'Start Try Out',
 
   diagnosticDone: 'Diagnostic Completed!',
+  submitFailed: 'Your answers were not sent. Check your internet, then submit again. Your answers are still on this page.',
+  sessionExpired: 'This test session has expired. Reload the page to start again.',
   questionOf: (n, all) => `Question ${n} of ${all}`,
   previous: 'Previous', next: 'Next',
   finishAndSubmit: 'Finish & Submit', allAnsweredSubmit: 'All Answered — Submit Now',

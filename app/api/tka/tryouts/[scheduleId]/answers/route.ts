@@ -3,7 +3,8 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { redis } from '@/lib/redis';
-import { TKA_SESSION_KEY, TKA_SESSION_TTL } from '@/lib/tka/redis-keys';
+import { TKA_SESSION_KEY } from '@/lib/tka/redis-keys';
+import { saveAnswer } from '@/lib/tka/session-answers';
 
 /** Autosave one answer change */
 export async function PUT(
@@ -26,9 +27,11 @@ export async function PUT(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  state.answers[body.itemId] = body.answer;
+  if (!state.items.some((i: { id: string }) => i.id === body.itemId)) {
+    return NextResponse.json({ error: 'Item not found in session' }, { status: 404 });
+  }
 
-  await redis.setex(TKA_SESSION_KEY(sessionId), TKA_SESSION_TTL, JSON.stringify(state));
+  await saveAnswer(sessionId, body.itemId, body.answer);
 
   return NextResponse.json({ saved: true });
 }

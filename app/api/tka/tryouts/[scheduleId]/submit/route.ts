@@ -2,10 +2,29 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { query } from '@/lib/db';
 import { redis } from '@/lib/redis';
-import { scoreItem, computeStars, type TkaItemRaw } from '@/lib/tka/core';
+import { isAnswered, scoreItem, computeStars, type TkaItemRaw } from '@/lib/tka/core';
 import { updateMasteryBatch } from '@/lib/tka/mastery';
 import { awardSessionXP } from '@/lib/tka/xp';
-import { TKA_SESSION_KEY, TKA_LB_KEY } from '@/lib/tka/redis-keys';
+import { TKA_ANSWERS_KEY, TKA_SESSION_KEY, TKA_LB_KEY } from '@/lib/tka/redis-keys';
+import { loadAnswers } from '@/lib/tka/session-answers';
+
+/** Result of a try out that was already graded, for a retry after the first response got lost. */
+async function gradedResult(sessionId: string, studentId: number) {
+  const rows = await query<{ stars: number; score_pct: string | null; correct_items: number; total_items: number }>(
+    `SELECT stars, score_pct::text, correct_items, total_items
+     FROM tka_sessions
+     WHERE id = $1 AND student_id = $2 AND mode = 'tryout' AND status = 'submitted'`,
+    [sessionId, studentId]
+  );
+  if (rows.length === 0) return null;
+  return {
+    stars: rows[0].stars,
+    scorePct: parseFloat(rows[0].score_pct ?? '0'),
+    correctItems: rows[0].correct_items,
+    totalItems: rows[0].total_items,
+    sessionId,
+  };
+}
 
 export async function POST(
   req: NextRequest,
@@ -18,11 +37,24 @@ export async function POST(
   const studentId = session.user.studentId;
   const { scheduleId: sessionId } = await params;
 
+  const body = await req.json().catch(() => ({})) as { answers?: Record<string, unknown> };
+
   const raw = await redis.get<string>(TKA_SESSION_KEY(sessionId));
-  if (!raw) return NextResponse.json({ error: 'Session expired' }, { status: 404 });
+  if (!raw) {
+    const graded = await gradedResult(sessionId, studentId);
+    if (graded) return NextResponse.json(graded);
+    return NextResponse.json({ error: 'Session expired' }, { status: 404 });
+  }
 
   const state = typeof raw === 'string' ? JSON.parse(raw) : raw;
   if (state.studentId !== studentId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
+  // The student's screen has the final say: it also holds answers whose autosave failed or is still on its way
+  const answers: Record<string, unknown> = {
+    ...state.answers,
+    ...(await loadAnswers(sessionId)),
+    ...(body.answers ?? {}),
+  };
 
   // Grade all answers server-side
   const results: { itemId: string; isCorrect: boolean; points: number; skillId: number }[] = [];
@@ -37,7 +69,7 @@ export async function POST(
       cognitive_level: String(item.cognitiveLevel ?? ''),
       skill_id: item.skillId,
     };
-    const studentAnswer = (state.answers as Record<string, unknown>)[item.id] ?? null;
+    const studentAnswer = answers[item.id] ?? null;
     const { points, isCorrect } = scoreItem(mockItem, studentAnswer);
     results.push({ itemId: item.id, isCorrect, points, skillId: item.skillId });
   }
@@ -58,7 +90,7 @@ export async function POST(
          score_pct = $5, stars = $6, duration_sec = $7
      WHERE id = $8`,
     [
-      Object.keys(state.answers as Record<string, unknown>).length,
+      results.filter((r) => isAnswered(answers[r.itemId])).length,
       correctItems, totalPoints, totalItems,
       scorePct.toFixed(2), stars, durationSec, sessionId,
     ]
@@ -73,7 +105,7 @@ export async function POST(
       sessionId,
       r.itemId,
       idx,
-      JSON.stringify((state.answers as Record<string, unknown>)[r.itemId] ?? null),
+      JSON.stringify(answers[r.itemId] ?? null),
       r.isCorrect,
       r.points,
       1,
@@ -103,7 +135,7 @@ export async function POST(
         await redis.zincrby(TKA_LB_KEY(enrRows[0].run_id), xpEarned, String(state.enrollmentId));
       }
 
-      await redis.del(TKA_SESSION_KEY(sessionId));
+      await redis.del(TKA_SESSION_KEY(sessionId), TKA_ANSWERS_KEY(sessionId));
     } catch (e) {
       console.error('[tka/tryout/submit] after() error:', e);
     }

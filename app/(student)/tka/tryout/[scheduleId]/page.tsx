@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { isAnswered } from '@/lib/tka/core';
 
 interface ClientItem {
   id: string;
@@ -29,14 +30,23 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
   const [timeLeft, setTimeLeft] = useState(0);
   const [saved, setSaved] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [result, setResult] = useState<{ stars: number; scorePct: number; correctItems: number; totalItems: number; sessionId: string } | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Latest answers for the countdown, which would otherwise submit the ones from when it started
+  const answersRef = useRef<Record<string, unknown>>({});
+  const unsaved = useRef(new Map<string, unknown>());
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const started = useRef(false);
+  const autoSubmitted = useRef(false);
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   // prevent double-submit from timer
   const submitted = useRef(false);
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     (async () => {
       try {
         const res = await fetch(`/api/tka/tryouts/${scheduleId}/start`, { method: 'POST' });
@@ -54,7 +64,8 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
         };
         setSessionId(data.sessionId);
         setItems(data.items);
-        setAnswers(data.answers ?? {});
+        answersRef.current = data.answers ?? {};
+        setAnswers(answersRef.current);
         const dl = new Date(data.deadline);
         setDeadline(dl);
         setTimeLeft(Math.max(0, Math.round((dl.getTime() - Date.now()) / 1000)));
@@ -67,57 +78,100 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
     })();
   }, [scheduleId]);
 
+  const sendAnswer = useCallback(async (itemId: string, answer: unknown) => {
+    try {
+      const res = await fetch(`/api/tka/tryouts/${sessionId}/answers`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemId, answer }),
+        keepalive: true, // still goes out when the page is being closed
+      });
+      if (res.ok) return;
+    } catch {
+      // handled below
+    }
+    // Try again with the next save, unless the student has changed this answer since
+    if (!unsaved.current.has(itemId)) unsaved.current.set(itemId, answer);
+  }, [sessionId]);
+
+  const takeUnsaved = () => {
+    const batch = [...unsaved.current];
+    unsaved.current.clear();
+    return batch;
+  };
+
+  const setAnswer = useCallback((itemId: string, answer: unknown) => {
+    answersRef.current = { ...answersRef.current, [itemId]: answer };
+    setAnswers(answersRef.current);
+    if (!sessionId) return;
+    unsaved.current.set(itemId, answer);
+    setSaved(false);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      // One batch after another, so an older answer never lands after a newer one
+      saveQueue.current = saveQueue.current.then(async () => {
+        await Promise.all(takeUnsaved().map(([id, a]) => sendAnswer(id, a)));
+        setSaved(unsaved.current.size === 0);
+      });
+    }, 400);
+  }, [sessionId, sendAnswer]);
+
+  // Leaving the page within the save delay must not drop the last answer
+  useEffect(() => {
+    if (!sessionId) return;
+    const saveNow = () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      if (submitted.current) return;
+      takeUnsaved().forEach(([id, a]) => void sendAnswer(id, a));
+    };
+    window.addEventListener('pagehide', saveNow);
+    return () => {
+      window.removeEventListener('pagehide', saveNow);
+      saveNow();
+    };
+  }, [sessionId, sendAnswer]);
+
+  const handleSubmit = useCallback(async () => {
+    if (!sessionId || submitted.current) return;
+    submitted.current = true;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await fetch(`/api/tka/tryouts/${sessionId}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers: answersRef.current }),
+      });
+      if (!res.ok) {
+        submitted.current = false;
+        setSubmitError(res.status === 404 ? tx.sessionExpired : tx.submitFailed);
+        return;
+      }
+      const data = await res.json() as { stars: number; scorePct: number; correctItems: number; totalItems: number; sessionId: string };
+      setResult(data);
+    } catch {
+      submitted.current = false;
+      setSubmitError(tx.submitFailed);
+    } finally {
+      setSubmitting(false);
+      setShowConfirm(false);
+    }
+  }, [sessionId, tx]);
+
   // Countdown timer
   useEffect(() => {
     if (!deadline) return;
     const tid = setInterval(() => {
       const left = Math.max(0, Math.round((deadline.getTime() - Date.now()) / 1000));
       setTimeLeft(left);
-      if (left === 0 && !submitted.current) handleSubmit();
+      // Only once: after a failed attempt the student sends it again with the button
+      if (left === 0 && !submitted.current && !autoSubmitted.current) {
+        autoSubmitted.current = true;
+        handleSubmit();
+      }
     }, 1000);
     return () => clearInterval(tid);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deadline]);
-
-  const autosave = useCallback(async (itemId: string, answer: unknown) => {
-    if (!sessionId) return;
-    setSaved(false);
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(async () => {
-      try {
-        await fetch(`/api/tka/tryouts/${sessionId}/answers`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ itemId, answer }),
-        });
-        setSaved(true);
-      } catch {
-        // silent
-      }
-    }, 400);
-  }, [sessionId]);
-
-  const setAnswer = useCallback((itemId: string, answer: unknown) => {
-    setAnswers((prev) => ({ ...prev, [itemId]: answer }));
-    autosave(itemId, answer);
-  }, [autosave]);
-
-  const handleSubmit = useCallback(async () => {
-    if (!sessionId || submitting || submitted.current) return;
-    submitted.current = true;
-    setSubmitting(true);
-    try {
-      const res = await fetch(`/api/tka/tryouts/${sessionId}/submit`, { method: 'POST' });
-      const data = await res.json() as { stars: number; scorePct: number; correctItems: number; totalItems: number; sessionId: string };
-      setResult(data);
-    } catch (e) {
-      console.error(e);
-      submitted.current = false;
-    } finally {
-      setSubmitting(false);
-      setShowConfirm(false);
-    }
-  }, [sessionId, submitting]);
+  }, [deadline, handleSubmit]);
 
   const scrollToItem = (id: string) => {
     itemRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -130,12 +184,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
     return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
   };
 
-  const answeredCount = Object.values(answers).filter((a) => {
-    if (a === null || a === undefined) return false;
-    if (Array.isArray(a)) return a.length > 0;
-    if (typeof a === 'object') return Object.keys(a as object).length > 0;
-    return true;
-  }).length;
+  const answeredCount = Object.values(answers).filter(isAnswered).length;
 
   if (loading) {
     return (
@@ -263,9 +312,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
             {items.map((it, idx) => {
               const ans = answers[it.id];
-              const isAnswered = ans !== null && ans !== undefined
-                && !(Array.isArray(ans) && (ans as unknown[]).length === 0)
-                && !(typeof ans === 'object' && !Array.isArray(ans) && Object.keys(ans as object).length === 0);
+              const filled = isAnswered(ans);
               return (
                 <button
                   key={it.id}
@@ -274,8 +321,8 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                     width: 28, height: 28,
                     borderRadius: 6,
                     border: `1px solid ${C.border}`,
-                    background: isAnswered ? C.greenLight : C.surface,
-                    color: isAnswered ? C.green : C.textSub,
+                    background: filled ? C.greenLight : C.surface,
+                    color: filled ? C.green : C.textSub,
                     fontSize: fs(13),
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -310,9 +357,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
             <div style={{ display: 'flex', gap: 4, overflowX: 'auto', flex: 1 }}>
               {items.map((it, idx) => {
                 const ans = answers[it.id];
-                const isAnswered = ans !== null && ans !== undefined
-                  && !(Array.isArray(ans) && (ans as unknown[]).length === 0)
-                  && !(typeof ans === 'object' && !Array.isArray(ans) && Object.keys(ans as object).length === 0);
+                const filled = isAnswered(ans);
                 return (
                   <button
                     key={it.id}
@@ -320,8 +365,8 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                     style={{
                       width: 28, height: 28, borderRadius: 6, flexShrink: 0,
                       border: `1px solid ${C.border}`,
-                      background: isAnswered ? C.greenLight : C.surface2,
-                      color: isAnswered ? C.green : C.textSub,
+                      background: filled ? C.greenLight : C.surface2,
+                      color: filled ? C.green : C.textSub,
                       fontSize: fs(13), fontWeight: 700, cursor: 'pointer',
                     }}
                   >
@@ -528,6 +573,21 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
           </button>
         </div>
       </div>
+
+      {submitError && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed', left: 16, right: 16, bottom: bp.isMobile ? 88 : 20, zIndex: 900,
+            maxWidth: 520, margin: '0 auto',
+            background: `linear-gradient(${C.redLight}, ${C.redLight}), ${C.surface}`, color: C.red, border: `1px solid ${C.red}`,
+            borderRadius: 10, padding: '12px 16px',
+            fontSize: fs(15), lineHeight: 1.45,
+          }}
+        >
+          {submitError}
+        </div>
+      )}
 
       {/* Confirm submit modal */}
       {showConfirm && (
