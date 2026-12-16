@@ -38,17 +38,8 @@ async function requestIp(): Promise<string> {
   }
 }
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
-  useSecureCookies: isProduction,
-  cookies: isProduction ? {
-    sessionToken: {
-      name: '__Secure-next-auth.session-token',
-      options: { httpOnly: true, sameSite: 'lax', path: '/', secure: true },
-    },
-  } : undefined,
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
