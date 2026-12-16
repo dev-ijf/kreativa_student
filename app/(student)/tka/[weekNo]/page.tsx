@@ -23,7 +23,7 @@ function StarDisplay({ stars }: { stars: number | null }) {
   return (
     <span>
       {[0, 1, 2].map((i) => (
-        <span key={i} style={{ color: i < (stars ?? 0) ? '#f59e0b' : '#d1d5db', fontSize: 14 }}>
+        <span key={i} style={{ color: i < (stars ?? 0) ? '#f59e0b' : 'rgba(148,163,184,.45)', fontSize: 18 }}>
           ★
         </span>
       ))}
@@ -41,7 +41,7 @@ function TryoutStatusBadge({ status, t }: { status: string; t: Dictionary }) {
   return (
     <span
       style={{
-        fontSize: 11,
+        fontSize: 13,
         background: c.bg,
         color: c.color,
         borderRadius: 6,
@@ -100,7 +100,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
 
   if (loading) {
     return (
-      <div style={{ padding: 32, color: C.textSub, textAlign: 'center', fontSize: fs(14) }}>
+      <div style={{ padding: 32, color: C.textSub, textAlign: 'center', fontSize: fs(16) }}>
         {t.loading}
       </div>
     );
@@ -108,7 +108,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
 
   if (!data) {
     return (
-      <div style={{ padding: 32, color: C.textSub, textAlign: 'center', fontSize: fs(14) }}>
+      <div style={{ padding: 32, color: C.textSub, textAlign: 'center', fontSize: fs(16) }}>
         {tx.weekNotFound}
       </div>
     );
@@ -126,18 +126,18 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
           border: 'none',
           cursor: 'pointer',
           color: C.textSub,
-          fontSize: fs(13),
+          fontSize: fs(15),
           marginBottom: 12,
           padding: 0,
         }}
       >
         {t.backBtn}
       </button>
-      <h1 style={{ fontSize: fs(18), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
+      <h1 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
         {tx.weekNo(week.weekNo)}: {week.title}
       </h1>
       {week.datesLabel && (
-        <div style={{ fontSize: fs(12), color: C.textSub, marginBottom: 16 }}>{week.datesLabel}</div>
+        <div style={{ fontSize: fs(14), color: C.textSub, marginBottom: 16 }}>{week.datesLabel}</div>
       )}
 
       {/* Tab bar */}
@@ -161,7 +161,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                 border: 'none',
                 cursor: 'pointer',
                 padding: '8px 14px',
-                fontSize: fs(13),
+                fontSize: fs(15),
                 fontWeight: isActive ? 700 : 500,
                 color: isActive ? C.text : C.textSub,
                 borderBottom: isActive ? `2px solid ${C.text}` : '2px solid transparent',
@@ -180,7 +180,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
         <div>
           {week.overviewHtml && (
             <div
-              style={{ fontSize: fs(13), color: C.textSub, marginBottom: 16 }}
+              style={{ fontSize: fs(15), color: C.textSub, marginBottom: 16 }}
               dangerouslySetInnerHTML={{ __html: week.overviewHtml }}
             />
           )}
@@ -195,7 +195,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                   border: `1px solid ${C.border}`,
                   borderRadius: 10,
                   padding: '10px 14px',
-                  fontSize: fs(13),
+                  fontSize: fs(15),
                   color: C.text,
                 }}
               >
@@ -211,7 +211,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {activeTab === 'schedule' && (
         <div>
           {(!week.schedule || week.schedule.length === 0) ? (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noSchedule}</div>
+            <div style={{ color: C.textSub, fontSize: fs(15) }}>{tx.noSchedule}</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {week.schedule.map((row, i) => {
@@ -230,10 +230,10 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                       alignItems: 'flex-start',
                     }}
                   >
-                    <div style={{ minWidth: 72, fontWeight: 700, fontSize: fs(13), color: '#6366f1' }}>
+                    <div style={{ minWidth: 72, fontWeight: 700, fontSize: fs(15), color: '#6366f1' }}>
                       {day}
                     </div>
-                    <div style={{ fontSize: fs(13), color: C.text, lineHeight: 1.5 }}>
+                    <div style={{ fontSize: fs(15), color: C.text, lineHeight: 1.5 }}>
                       {activity}
                     </div>
                   </div>
@@ -248,7 +248,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {activeTab === 'lessons' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {lessons.length === 0 && (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noLessons}</div>
+            <div style={{ color: C.textSub, fontSize: fs(15) }}>{tx.noLessons}</div>
           )}
           {lessons.map((lesson) => (
             <div
@@ -260,16 +260,16 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                 padding: '16px 20px',
               }}
             >
-              <div style={{ fontSize: fs(14), fontWeight: 700, color: C.text, marginBottom: 10 }}>
+              <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, marginBottom: 10 }}>
                 {lesson.title}
                 {lesson.est_minutes && (
-                  <span style={{ fontSize: fs(11), color: C.textSub, marginLeft: 8, fontWeight: 400 }}>
+                  <span style={{ fontSize: fs(13), color: C.textSub, marginLeft: 8, fontWeight: 400 }}>
                     ~{lesson.est_minutes} {tx.minutesShort}
                   </span>
                 )}
               </div>
               <div
-                style={{ fontSize: fs(13), color: C.text, lineHeight: 1.7 }}
+                style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7 }}
                 dangerouslySetInnerHTML={{ __html: lesson.body_html }}
               />
             </div>
@@ -280,11 +280,11 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {/* Worked examples tab */}
       {activeTab === 'examples' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontSize: fs(13), color: C.textSub }}>
+          <div style={{ fontSize: fs(15), color: C.textSub }}>
             {tx.examplesIntro}
           </div>
           {examples.length === 0 && (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noExamples}</div>
+            <div style={{ color: C.textSub, fontSize: fs(15) }}>{tx.noExamples}</div>
           )}
           {examples.map((ex, idx) => {
             const isOpen = expandedExample === ex.id;
@@ -309,7 +309,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                         background: '#3A3391',
                         color: '#fff',
                         fontWeight: 700,
-                        fontSize: fs(13),
+                        fontSize: fs(15),
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -318,11 +318,11 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                     >
                       {idx + 1}
                     </span>
-                    <span style={{ fontSize: fs(12), color: C.textSub, fontWeight: 600 }}>
+                    <span style={{ fontSize: fs(14), color: C.textSub, fontWeight: 600 }}>
                       {tx.exampleNo(idx + 1)}
                     </span>
                   </div>
-                  <span dangerouslySetInnerHTML={{ __html: ex.stem_html }} style={{ fontSize: fs(15), color: C.text, fontWeight: 500 }} />
+                  <span dangerouslySetInnerHTML={{ __html: ex.stem_html }} style={{ fontSize: fs(17), color: C.text, fontWeight: 500 }} />
                 </div>
                 <button
                   onClick={() => setExpandedExample(isOpen ? null : ex.id)}
@@ -334,7 +334,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                     cursor: 'pointer',
                     padding: '8px 16px',
                     textAlign: 'left',
-                    fontSize: fs(12),
+                    fontSize: fs(14),
                     color: '#6366f1',
                     fontWeight: 600,
                   }}
@@ -347,22 +347,22 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                       const text = typeof step === 'string' ? step : (step.html || step.content || step.step || '');
                       return (
                         <div key={si} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                          <span style={{ fontSize: fs(11), fontWeight: 700, color: C.textSub, flexShrink: 0, minWidth: 20 }}>
+                          <span style={{ fontSize: fs(13), fontWeight: 700, color: C.textSub, flexShrink: 0, minWidth: 20 }}>
                             {si + 1}.
                           </span>
-                          <span dangerouslySetInnerHTML={{ __html: text }} style={{ fontSize: fs(13), color: C.text, lineHeight: 1.6 }} />
+                          <span dangerouslySetInnerHTML={{ __html: text }} style={{ fontSize: fs(15), color: C.text, lineHeight: 1.6 }} />
                         </div>
                       );
                     })}
                     <div
                       style={{
                         marginTop: 10,
-                        background: '#ecfdf5',
+                        background: C.greenLight,
                         borderRadius: 8,
                         padding: '8px 12px',
-                        fontSize: fs(13),
+                        fontSize: fs(15),
                         fontWeight: 700,
-                        color: '#059669',
+                        color: C.green,
                       }}
                     >
                       {tx.answer}: {ex.final_answer}
@@ -379,7 +379,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {activeTab === 'practice' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {practiceSets.length === 0 && (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noPractice}</div>
+            <div style={{ color: C.textSub, fontSize: fs(15) }}>{tx.noPractice}</div>
           )}
           {practiceSets.map((ps) => {
             const done = !!ps.completedOn;
@@ -387,7 +387,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
               <div
                 key={ps.id}
                 style={{
-                  background: done ? '#ecfdf5' : C.surface2,
+                  background: done ? C.greenLight : C.surface2,
                   border: `1.5px solid ${done ? '#6ee7b7' : C.border}`,
                   borderRadius: 12,
                   padding: '14px 16px',
@@ -397,10 +397,10 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                 }}
               >
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: fs(14), fontWeight: 700, color: C.text }}>
+                  <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text }}>
                     {tx.dayNo(ps.dayNo)}: {ps.name}
                   </div>
-                  <div style={{ fontSize: fs(11), color: C.textSub, marginTop: 2 }}>
+                  <div style={{ fontSize: fs(13), color: C.textSub, marginTop: 2 }}>
                     {tx.questionCount(ps.totalItems)}
                     {ps.targetMinutes ? ` · ~${ps.targetMinutes} ${tx.minutesShort}` : ''}
                     {ps.attempts > 0 ? ` · ${tx.attempted(ps.attempts)}` : ''}
@@ -411,11 +411,11 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                   onClick={() => router.push(`/tka/practice/${ps.id}`)}
                   style={{
                     background: done ? '#6ee7b7' : '#6366f1',
-                    color: '#fff',
+                    color: done ? '#065f46' : '#fff',
                     border: 'none',
                     borderRadius: 8,
                     padding: '8px 14px',
-                    fontSize: fs(13),
+                    fontSize: fs(15),
                     fontWeight: 700,
                     cursor: 'pointer',
                     flexShrink: 0,
@@ -433,7 +433,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {activeTab === 'tryout' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {tryouts.length === 0 && (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noTryouts}</div>
+            <div style={{ color: C.textSub, fontSize: fs(15) }}>{tx.noTryouts}</div>
           )}
           {tryouts.map((to) => (
             <div
@@ -449,17 +449,17 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                 <TryoutStatusBadge status={to.status} t={t} />
                 {to.stars !== null && <StarDisplay stars={to.stars} />}
               </div>
-              <div style={{ fontSize: fs(13), color: C.textSub, marginBottom: 4 }}>
+              <div style={{ fontSize: fs(15), color: C.textSub, marginBottom: 4 }}>
                 {tx.questionCount(to.totalItems)} · {to.durationMin} {tx.minutes}
               </div>
-              <div style={{ fontSize: fs(11), color: C.textSub }}>
+              <div style={{ fontSize: fs(13), color: C.textSub }}>
                 {tx.opens}: {new Date(to.opensAt).toLocaleString(tx.dateLocale)}
               </div>
-              <div style={{ fontSize: fs(11), color: C.textSub, marginBottom: 12 }}>
+              <div style={{ fontSize: fs(13), color: C.textSub, marginBottom: 12 }}>
                 {tx.closes}: {new Date(to.closesAt).toLocaleString(tx.dateLocale)}
               </div>
               {to.scorePct !== null && (
-                <div style={{ fontSize: fs(13), color: '#059669', fontWeight: 700, marginBottom: 8 }}>
+                <div style={{ fontSize: fs(15), color: C.green, fontWeight: 700, marginBottom: 8 }}>
                   {tx.score}: {to.scorePct.toFixed(1)}%
                 </div>
               )}
@@ -472,7 +472,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                     border: 'none',
                     borderRadius: 8,
                     padding: '10px 20px',
-                    fontSize: fs(13),
+                    fontSize: fs(15),
                     fontWeight: 700,
                     cursor: 'pointer',
                   }}

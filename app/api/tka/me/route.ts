@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { query } from '@/lib/db';
 import { redis } from '@/lib/redis';
+import { leaderboardFromDb } from '@/lib/tka/leaderboard';
 import { TKA_LB_KEY } from '@/lib/tka/redis-keys';
 
 export async function GET(req: NextRequest) {
@@ -52,6 +53,10 @@ export async function GET(req: NextRequest) {
     if (rank !== null) lbPosition = Number(rank) + 1;
   } catch {
     // Redis miss is fine
+  }
+  if (lbPosition === null && enr.xp_total > 0) {
+    const rows = await leaderboardFromDb(enr.run_id, enr.enrollment_id, 0);
+    lbPosition = rows[0]?.rank ?? null;
   }
 
   return NextResponse.json({

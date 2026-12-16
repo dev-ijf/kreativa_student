@@ -8,7 +8,7 @@ import { NavPendingProvider } from '@/lib/nav-pending';
 import { useApp } from '@/lib/theme';
 import { usePathname, useRouter } from 'next/navigation';
 
-const PREFETCH_ROUTES = ['/dashboard', '/tka', '/profile'];
+const PREFETCH_ROUTES = ['/tka/dashboard', '/tka', '/profile'];
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const { C } = useApp();

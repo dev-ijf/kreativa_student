@@ -37,7 +37,7 @@ const LANGS = {
     overallLbl: 'OVERALL', ovrLbl: 'OVR',
     skillOverview: 'Gambaran Skill', totalQAnswered: 'Soal Dijawab',
     gradeBand: 'Kelas', nis: 'NIS',
-    tka: 'TKA Master', tkaMap: 'Peta Belajar', tkaWeek: 'Minggu', tkaGoals: 'Tujuan',
+    tka: 'TKA Master', tkaMap: 'Misi TKA', tkaWeek: 'Minggu', tkaGoals: 'Tujuan',
     tkaLesson: 'Materi', tkaExample: 'Contoh Soal', tkaPractice: 'Latihan Harian',
     tkaTryout: 'Try Out', tkaXP: 'XP', tkaRankLabel: 'Peringkat',
     tkaStreak: 'Hari berturut-turut', tkaStars: 'Bintang',
@@ -53,6 +53,7 @@ const LANGS = {
     tkaXpEarned: 'XP Diperoleh', tkaSessionDone: 'Sesi Selesai!',
     tkaWeakSkills: 'Skill yang perlu dilatih', tkaSchedule: 'Jadwal',
     moduleLabel: 'Modul', switchModule: 'Ganti Modul', moduleGeneral: 'Umum',
+    collapseMenu: 'Ciutkan menu', expandMenu: 'Perluas menu',
     logout: 'Keluar',
     logoutConfirmTitle: 'Keluar dari akun?',
     logoutConfirmDesc: 'Kamu akan keluar dari sesi ini. Lanjutkan?',
@@ -107,7 +108,7 @@ const LANGS = {
     overallLbl: 'OVERALL', ovrLbl: 'OVR',
     skillOverview: 'Skill Overview', totalQAnswered: 'Questions Answered',
     gradeBand: 'Grade', nis: 'NIS',
-    tka: 'TKA Master', tkaMap: 'Study Map', tkaWeek: 'Week', tkaGoals: 'Goals',
+    tka: 'TKA Master', tkaMap: 'Misi TKA', tkaWeek: 'Week', tkaGoals: 'Goals',
     tkaLesson: 'Material', tkaExample: 'Worked Example', tkaPractice: 'Daily Practice',
     tkaTryout: 'Try Out', tkaXP: 'XP', tkaRankLabel: 'Rank',
     tkaStreak: 'Day streak', tkaStars: 'Stars',
@@ -123,6 +124,7 @@ const LANGS = {
     tkaXpEarned: 'XP Earned', tkaSessionDone: 'Session Complete!',
     tkaWeakSkills: 'Skills to improve', tkaSchedule: 'Schedule',
     moduleLabel: 'Module', switchModule: 'Switch Module', moduleGeneral: 'General',
+    collapseMenu: 'Collapse menu', expandMenu: 'Expand menu',
     logout: 'Logout',
     logoutConfirmTitle: 'Log out?',
     logoutConfirmDesc: 'You will be signed out of this session. Continue?',
@@ -316,11 +318,6 @@ export function ThemeProvider({ children, initialLang, primaryColor, secondaryCo
     if (typeof document === 'undefined') return;
     if (dark) document.documentElement.classList.add('dark');
     else document.documentElement.classList.remove('dark');
-    try {
-      localStorage.setItem(STORAGE_KEY_DARK, dark ? '1' : '0');
-    } catch {
-      // ignore
-    }
   }, [dark]);
 
   useEffect(() => {
@@ -338,7 +335,16 @@ export function ThemeProvider({ children, initialLang, primaryColor, secondaryCo
   // Every toggle in the app goes through here, so a deliberate choice is told apart from the default
   const setDark = useCallback<React.Dispatch<React.SetStateAction<boolean>>>(value => {
     setDarkChosen(true);
-    setDarkState(value);
+    // Saved here, not in an effect: an effect would write the default over the saved choice on load
+    setDarkState(previous => {
+      const next = typeof value === 'function' ? value(previous) : value;
+      try {
+        localStorage.setItem(STORAGE_KEY_DARK, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }, []);
 
   // Every language switch goes through here, so a deliberate choice is told apart from the default

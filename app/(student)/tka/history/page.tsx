@@ -89,9 +89,9 @@ export default function TryoutHistoryPage() {
         padding: '6px 14px',
         borderRadius: 20,
         border: `1.5px solid ${filterStatus === val ? '#6366f1' : C.border}`,
-        background: filterStatus === val ? '#ede9fe' : C.surface2,
+        background: filterStatus === val ? C.brandLight : C.surface2,
         color: filterStatus === val ? '#6366f1' : C.textSub,
-        fontSize: fs(12),
+        fontSize: fs(14),
         fontWeight: 700,
         cursor: 'pointer',
       }}
@@ -104,15 +104,15 @@ export default function TryoutHistoryPage() {
     <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 32px', maxWidth: 760, margin: '0 auto' }}>
       <button
         onClick={() => router.push('/tka')}
-        style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(13), marginBottom: 20 }}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(15), marginBottom: 20 }}
       >
         ← {tx.backToMap}
       </button>
 
-      <h1 style={{ fontSize: fs(20), fontWeight: 900, color: C.text, marginBottom: 4 }}>
+      <h1 style={{ fontSize: fs(24), fontWeight: 900, color: C.text, marginBottom: 4 }}>
         {tx.tryoutHistory}
       </h1>
-      <p style={{ fontSize: fs(13), color: C.textSub, marginBottom: 20 }}>
+      <p style={{ fontSize: fs(15), color: C.textSub, marginBottom: 20 }}>
         {tx.historyDesc}
       </p>
 
@@ -128,7 +128,7 @@ export default function TryoutHistoryPage() {
         >
           {[
             { label: tx.totalSessions,    value: sessions.length,            color: C.text   },
-            { label: tx.finished,       value: submittedCount,             color: '#059669' },
+            { label: tx.finished,       value: submittedCount,             color: C.green },
             { label: tx.unfinished, value: inProgressCount,            color: '#d97706' },
             { label: tx.average,     value: avgScore !== null ? `${avgScore.toFixed(1)}%` : '-', color: '#6366f1' },
           ].map(({ label, value, color }) => (
@@ -143,7 +143,7 @@ export default function TryoutHistoryPage() {
               }}
             >
               <div style={{ fontSize: fs(24), fontWeight: 900, color }}>{value}</div>
-              <div style={{ fontSize: fs(11), color: C.textSub, marginTop: 2 }}>{label}</div>
+              <div style={{ fontSize: fs(13), color: C.textSub, marginTop: 2 }}>{label}</div>
             </div>
           ))}
         </div>
@@ -171,8 +171,8 @@ export default function TryoutHistoryPage() {
           }}
         >
           <div style={{ fontSize: 48, marginBottom: 12 }}>📋</div>
-          <div style={{ fontSize: fs(14), fontWeight: 600 }}>{tx.noSessions}</div>
-          <div style={{ fontSize: fs(12), marginTop: 4 }}>{tx.noSessionsDesc}</div>
+          <div style={{ fontSize: fs(16), fontWeight: 600 }}>{tx.noSessions}</div>
+          <div style={{ fontSize: fs(14), marginTop: 4 }}>{tx.noSessionsDesc}</div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -206,8 +206,8 @@ export default function TryoutHistoryPage() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     background: isDone
-                      ? pct >= 70 ? '#ecfdf5' : pct >= 50 ? '#fefce8' : '#fef2f2'
-                      : '#fef9c3',
+                      ? pct >= 70 ? C.greenLight : pct >= 50 ? C.amberLight : C.redLight
+                      : C.amberLight,
                     border: `2px solid ${isDone
                       ? pct >= 70 ? '#6ee7b7' : pct >= 50 ? '#fde68a' : '#fca5a5'
                       : '#fde68a'}`,
@@ -215,10 +215,10 @@ export default function TryoutHistoryPage() {
                 >
                   {isDone ? (
                     <>
-                      <div style={{ fontSize: fs(14), fontWeight: 900, color: pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626', lineHeight: 1 }}>
+                      <div style={{ fontSize: fs(16), fontWeight: 900, color: pct >= 70 ? C.green : pct >= 50 ? '#d97706' : C.red, lineHeight: 1 }}>
                         {pct.toFixed(0)}
                       </div>
-                      <div style={{ fontSize: fs(9), color: C.textSub }}>%</div>
+                      <div style={{ fontSize: fs(12), color: C.textSub }}>%</div>
                     </>
                   ) : (
                     <div style={{ fontSize: 20 }}>⏳</div>
@@ -227,10 +227,10 @@ export default function TryoutHistoryPage() {
 
                 {/* Info */}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: fs(14), fontWeight: 700, color: C.text, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {s.blueprintName}
                   </div>
-                  <div style={{ fontSize: fs(11), color: C.textSub, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: fs(13), color: C.textSub, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <span>{formatDate(s.startedAt, tx.dateLocale)}</span>
                     {isDone && s.correctItems !== null && (
                       <span>· {s.correctItems}/{s.totalItems} {tx.correctCount}</span>
@@ -244,7 +244,7 @@ export default function TryoutHistoryPage() {
                           color: '#fff',
                           borderRadius: 10,
                           padding: '1px 7px',
-                          fontSize: fs(10),
+                          fontSize: fs(13),
                           fontWeight: 700,
                         }}
                       >
@@ -265,7 +265,7 @@ export default function TryoutHistoryPage() {
                         border: 'none',
                         borderRadius: 8,
                         padding: '7px 14px',
-                        fontSize: fs(12),
+                        fontSize: fs(14),
                         fontWeight: 700,
                         cursor: 'pointer',
                       }}
@@ -281,7 +281,7 @@ export default function TryoutHistoryPage() {
                         border: 'none',
                         borderRadius: 8,
                         padding: '7px 14px',
-                        fontSize: fs(12),
+                        fontSize: fs(14),
                         fontWeight: 700,
                         cursor: 'pointer',
                       }}

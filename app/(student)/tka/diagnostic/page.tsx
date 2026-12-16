@@ -95,7 +95,7 @@ export default function TkaDiagnosticPage() {
 
   if (phase === 'loading') {
     return (
-      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(14) }}>
+      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(16) }}>
         {t.loading}
       </div>
     );
@@ -105,16 +105,16 @@ export default function TkaDiagnosticPage() {
     return (
       <div style={{ padding: 32, maxWidth: 480, margin: '0 auto', textAlign: 'center' }}>
         <div style={{ fontSize: 48, marginBottom: 16 }}>🧪</div>
-        <h2 style={{ fontSize: fs(20), fontWeight: 800, color: C.text, marginBottom: 8 }}>
+        <h2 style={{ fontSize: fs(24), fontWeight: 800, color: C.text, marginBottom: 8 }}>
           {tx.diagnosticDone}
         </h2>
-        <div style={{ fontSize: fs(14), color: C.textSub, marginBottom: 20 }}>
+        <div style={{ fontSize: fs(16), color: C.textSub, marginBottom: 20 }}>
           {result.correctItems}/{result.totalItems} {tx.correctCount} · {result.scorePct.toFixed(1)}%
         </div>
         {result.weakestGroups.length > 0 && (
           <div
             style={{
-              background: '#fef9c3',
+              background: C.amberLight,
               border: '1.5px solid #fde68a',
               borderRadius: 12,
               padding: '14px 16px',
@@ -122,11 +122,11 @@ export default function TkaDiagnosticPage() {
               textAlign: 'left',
             }}
           >
-            <div style={{ fontSize: fs(13), fontWeight: 700, color: '#92400e', marginBottom: 8 }}>
+            <div style={{ fontSize: fs(15), fontWeight: 700, color: C.amber, marginBottom: 8 }}>
               {t.tkaWeakSkills}:
             </div>
             {result.weakestGroups.map((g) => (
-              <div key={g.id} style={{ fontSize: fs(13), color: '#78350f', marginBottom: 4 }}>
+              <div key={g.id} style={{ fontSize: fs(15), color: C.text, marginBottom: 4 }}>
                 • {g.name}
               </div>
             ))}
@@ -140,7 +140,7 @@ export default function TkaDiagnosticPage() {
             border: 'none',
             borderRadius: 10,
             padding: '12px 24px',
-            fontSize: fs(14),
+            fontSize: fs(16),
             fontWeight: 700,
             cursor: 'pointer',
           }}
@@ -157,10 +157,10 @@ export default function TkaDiagnosticPage() {
     <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 24px', maxWidth: 680, margin: '0 auto' }}>
       {/* Header */}
       <div style={{ marginBottom: 16 }}>
-        <h1 style={{ fontSize: fs(18), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
+        <h1 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
           {t.tkaDiagnostic}
         </h1>
-        <div style={{ fontSize: fs(12), color: C.textSub }}>
+        <div style={{ fontSize: fs(14), color: C.textSub }}>
           {tx.questionOf(currentIdx + 1, items.length)} · {answeredCount} {tx.answered}
         </div>
       </div>
@@ -188,7 +188,7 @@ export default function TkaDiagnosticPage() {
           marginBottom: 16,
         }}
       >
-        <span dangerouslySetInnerHTML={{ __html: item.stemHtml }} style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7 }} />
+        <span dangerouslySetInnerHTML={{ __html: item.stemHtml }} style={{ fontSize: fs(17), color: C.text, lineHeight: 1.7 }} />
       </div>
 
       {/* Options */}
@@ -211,7 +211,7 @@ export default function TkaDiagnosticPage() {
                   }
                 }}
                 style={{
-                  background: sel ? '#ede9fe' : C.surface2,
+                  background: sel ? C.brandLight : C.surface2,
                   border: `1.5px solid ${sel ? '#a78bfa' : C.border}`,
                   borderRadius: 10,
                   padding: '12px 16px',
@@ -224,7 +224,7 @@ export default function TkaDiagnosticPage() {
                 <span style={{ fontWeight: 700, color: sel ? '#6366f1' : C.textSub, flexShrink: 0 }}>
                   {opt.key}.
                 </span>
-                <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(14), color: C.text }} />
+                <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(16), color: C.text }} />
               </button>
             );
           })}
@@ -242,7 +242,7 @@ export default function TkaDiagnosticPage() {
             border: `1.5px solid ${C.border}`,
             borderRadius: 10,
             padding: '12px 16px',
-            fontSize: fs(15),
+            fontSize: fs(17),
             color: C.text,
             background: C.surface2,
             marginBottom: 16,
@@ -262,7 +262,7 @@ export default function TkaDiagnosticPage() {
             border: `1px solid ${C.border}`,
             borderRadius: 10,
             padding: '10px',
-            fontSize: fs(13),
+            fontSize: fs(15),
             color: C.textSub,
             cursor: currentIdx === 0 ? 'default' : 'pointer',
           }}
@@ -279,7 +279,7 @@ export default function TkaDiagnosticPage() {
               border: 'none',
               borderRadius: 10,
               padding: '10px',
-              fontSize: fs(13),
+              fontSize: fs(15),
               fontWeight: 700,
               cursor: 'pointer',
             }}
@@ -297,7 +297,7 @@ export default function TkaDiagnosticPage() {
               border: 'none',
               borderRadius: 10,
               padding: '10px',
-              fontSize: fs(13),
+              fontSize: fs(15),
               fontWeight: 700,
               cursor: 'pointer',
             }}
@@ -319,7 +319,7 @@ export default function TkaDiagnosticPage() {
             border: 'none',
             borderRadius: 10,
             padding: '12px',
-            fontSize: fs(14),
+            fontSize: fs(16),
             fontWeight: 700,
             cursor: 'pointer',
           }}

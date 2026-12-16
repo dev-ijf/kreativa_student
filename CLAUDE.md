@@ -172,7 +172,7 @@ calculateScore(difficulty, isCorrect, timeLeft, streak)
 
 - `isMobile`: < 640px → BottomNav + MobileBar
 - `isTablet`: 640–1023px → TopNav horizontal
-- `isDesktop`: ≥ 1024px → Sidebar 256px
+- `isDesktop`: ≥ 1024px → Sidebar 256px (80px icon-only when collapsed)
 
 Pass `bp` from `useBreakpoint()` down to components. Do not use CSS media queries for layout logic.
 

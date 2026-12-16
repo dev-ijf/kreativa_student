@@ -111,7 +111,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
 
   if (loading || !data) {
     return (
-      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(14) }}>
+      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(16) }}>
         {t.loading}
       </div>
     );
@@ -134,9 +134,9 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
         padding: '6px 14px',
         borderRadius: 20,
         border: `1.5px solid ${filter === val ? '#6366f1' : C.border}`,
-        background: filter === val ? '#ede9fe' : C.surface2,
+        background: filter === val ? C.brandLight : C.surface2,
         color: filter === val ? '#6366f1' : C.textSub,
-        fontSize: fs(12),
+        fontSize: fs(14),
         fontWeight: 700,
         cursor: 'pointer',
       }}
@@ -149,7 +149,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
     <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 32px', maxWidth: 760, margin: '0 auto' }}>
       <button
         onClick={() => router.push('/tka')}
-        style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(13), marginBottom: 20 }}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(15), marginBottom: 20 }}
       >
         ← {tx.backToMap}
       </button>
@@ -169,12 +169,12 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
         }}
       >
         <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ fontSize: fs(13), opacity: 0.8, marginBottom: 4 }}>{tx.finalScore}</div>
+          <div style={{ fontSize: fs(15), opacity: 0.8, marginBottom: 4 }}>{tx.finalScore}</div>
           <div style={{ fontSize: fs(36), fontWeight: 900, lineHeight: 1 }}>
             {scorePct.toFixed(1)}
-            <span style={{ fontSize: fs(16), fontWeight: 500, opacity: 0.8 }}>%</span>
+            <span style={{ fontSize: fs(18), fontWeight: 500, opacity: 0.8 }}>%</span>
           </div>
-          <div style={{ marginTop: 8, fontSize: fs(13), opacity: 0.9 }}>
+          <div style={{ marginTop: 8, fontSize: fs(15), opacity: 0.9 }}>
             {'★'.repeat(starsFull)}{'☆'.repeat(3 - starsFull)}
           </div>
         </div>
@@ -184,19 +184,19 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
             <div style={{ fontSize: fs(28), fontWeight: 900, color: '#6ee7b7' }}>
               {data.correctItems}
             </div>
-            <div style={{ fontSize: fs(11), opacity: 0.8 }}>{tx.correct}</div>
+            <div style={{ fontSize: fs(13), opacity: 0.8 }}>{tx.correct}</div>
           </div>
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: fs(28), fontWeight: 900, color: '#fca5a5' }}>
               {wrongCount}
             </div>
-            <div style={{ fontSize: fs(11), opacity: 0.8 }}>{tx.wrong}</div>
+            <div style={{ fontSize: fs(13), opacity: 0.8 }}>{tx.wrong}</div>
           </div>
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: fs(28), fontWeight: 900 }}>
               {data.totalItems}
             </div>
-            <div style={{ fontSize: fs(11), opacity: 0.8 }}>{tx.total}</div>
+            <div style={{ fontSize: fs(13), opacity: 0.8 }}>{tx.total}</div>
           </div>
         </div>
 
@@ -235,7 +235,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
             <div
               key={item.itemId}
               style={{
-                background: item.isCorrect === true ? '#f0fdf4' : item.isCorrect === false ? '#fef2f2' : C.surface2,
+                background: item.isCorrect === true ? C.greenLight : item.isCorrect === false ? C.redLight : C.surface2,
                 border: `1.5px solid ${item.isCorrect === true ? '#6ee7b7' : item.isCorrect === false ? '#fca5a5' : C.border}`,
                 borderRadius: 14,
                 overflow: 'hidden',
@@ -246,9 +246,9 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                   <span
                     style={{
-                      fontSize: fs(13),
+                      fontSize: fs(15),
                       fontWeight: 800,
-                      color: item.isCorrect === true ? '#059669' : item.isCorrect === false ? '#dc2626' : C.textSub,
+                      color: item.isCorrect === true ? C.green : item.isCorrect === false ? C.red : C.textSub,
                     }}
                   >
                     {item.isCorrect === true ? '✓' : item.isCorrect === false ? '✗' : '–'} {tx.questionNo(item.sortOrder + 1)}
@@ -256,9 +256,9 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                   {item.points !== null && (
                     <span
                       style={{
-                        fontSize: fs(11),
+                        fontSize: fs(13),
                         color: '#fff',
-                        background: item.points > 0 ? '#059669' : '#dc2626',
+                        background: item.points > 0 ? C.green : C.red,
                         borderRadius: 20,
                         padding: '2px 8px',
                         fontWeight: 700,
@@ -267,7 +267,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                       {item.points.toFixed(0)} {t.pts}
                     </span>
                   )}
-                  <span style={{ fontSize: fs(11), color: C.textSub, marginLeft: 'auto' }}>
+                  <span style={{ fontSize: fs(13), color: C.textSub, marginLeft: 'auto' }}>
                     #{idx + 1}
                   </span>
                 </div>
@@ -283,7 +283,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                 >
                   <span
                     dangerouslySetInnerHTML={{ __html: item.stemHtml }}
-                    style={{ fontSize: fs(14), color: C.text, lineHeight: 1.7 }}
+                    style={{ fontSize: fs(16), color: C.text, lineHeight: 1.7 }}
                   />
                 </div>
 
@@ -327,8 +327,8 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                       let bg = 'transparent';
                       let border = C.border;
                       let badge = '';
-                      if (isCorrectOpt) { bg = '#ecfdf5'; border = '#6ee7b7'; badge = '✓'; }
-                      else if (isStudentOpt) { bg = '#fef2f2'; border = '#fca5a5'; badge = '✗'; }
+                      if (isCorrectOpt) { bg = C.greenLight; border = '#6ee7b7'; badge = '✓'; }
+                      else if (isStudentOpt) { bg = C.redLight; border = '#fca5a5'; badge = '✗'; }
 
                       return (
                         <div
@@ -343,12 +343,12 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                             alignItems: 'center',
                           }}
                         >
-                          <span style={{ fontWeight: 700, color: isCorrectOpt ? '#059669' : isStudentOpt ? '#dc2626' : C.textSub, fontSize: fs(13), flexShrink: 0 }}>
+                          <span style={{ fontWeight: 700, color: isCorrectOpt ? C.green : isStudentOpt ? C.red : C.textSub, fontSize: fs(15), flexShrink: 0 }}>
                             {opt.key}.
                           </span>
-                          <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(13), color: C.text, flex: 1 }} />
+                          <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(15), color: C.text, flex: 1 }} />
                           {badge && (
-                            <span style={{ fontSize: fs(12), fontWeight: 800, color: isCorrectOpt ? '#059669' : '#dc2626', flexShrink: 0 }}>
+                            <span style={{ fontSize: fs(14), fontWeight: 800, color: isCorrectOpt ? C.green : C.red, flexShrink: 0 }}>
                               {badge}
                             </span>
                           )}
@@ -372,7 +372,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                         <div
                           key={opt.key}
                           style={{
-                            background: isRowCorrect ? '#ecfdf5' : '#fef2f2',
+                            background: isRowCorrect ? C.greenLight : C.redLight,
                             border: `1px solid ${isRowCorrect ? '#6ee7b7' : '#fca5a5'}`,
                             borderRadius: 8,
                             padding: '8px 12px',
@@ -381,15 +381,15 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                             alignItems: 'center',
                           }}
                         >
-                          <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ flex: 1, fontSize: fs(13), color: C.text }} />
+                          <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ flex: 1, fontSize: fs(15), color: C.text }} />
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
                             {studentVal !== undefined && (
-                              <span style={{ fontSize: fs(12), color: isRowCorrect ? '#059669' : '#dc2626', fontWeight: 700 }}>
+                              <span style={{ fontSize: fs(14), color: isRowCorrect ? C.green : C.red, fontWeight: 700 }}>
                                 {tx.answer}: {studentVal ? tx.trueLabel : tx.falseLabel}
                               </span>
                             )}
                             {!isRowCorrect && correctVal !== undefined && (
-                              <span style={{ fontSize: fs(11), color: '#059669', fontWeight: 600 }}>
+                              <span style={{ fontSize: fs(13), color: C.green, fontWeight: 600 }}>
                                 ({tx.shouldBe}: {correctVal ? tx.trueLabel : tx.falseLabel})
                               </span>
                             )}
@@ -402,17 +402,17 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
 
                 {/* Answer summary (non-MC non-TF) */}
                 {item.options.length === 0 && (
-                  <div style={{ fontSize: fs(12), display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ fontSize: fs(14), display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div>
                       <span style={{ color: C.textSub }}>{tx.yourAnswer}: </span>
-                      <span style={{ color: item.isCorrect ? '#059669' : '#dc2626', fontWeight: 700 }}>
+                      <span style={{ color: item.isCorrect ? C.green : C.red, fontWeight: 700 }}>
                         {studentLabel}
                       </span>
                     </div>
                     {!item.isCorrect && (
                       <div>
                         <span style={{ color: C.textSub }}>{tx.correctAnswer}: </span>
-                        <span style={{ color: '#059669', fontWeight: 700 }}>{correctLabel}</span>
+                        <span style={{ color: C.green, fontWeight: 700 }}>{correctLabel}</span>
                       </div>
                     )}
                   </div>
@@ -432,7 +432,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                       cursor: 'pointer',
                       padding: '10px 18px',
                       textAlign: 'left',
-                      fontSize: fs(12),
+                      fontSize: fs(14),
                       color: '#6366f1',
                       fontWeight: 700,
                       display: 'flex',
@@ -451,11 +451,11 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                         return (
                           <div key={si} style={{ marginBottom: 12 }}>
                             {title && (
-                              <div style={{ fontSize: fs(11), fontWeight: 700, color: '#6366f1', marginBottom: 4 }}>
+                              <div style={{ fontSize: fs(13), fontWeight: 700, color: '#6366f1', marginBottom: 4 }}>
                                 {title}
                               </div>
                             )}
-                            <span dangerouslySetInnerHTML={{ __html: html }} style={{ fontSize: fs(13), color: C.text, lineHeight: 1.7 }} />
+                            <span dangerouslySetInnerHTML={{ __html: html }} style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7 }} />
                           </div>
                         );
                       })}

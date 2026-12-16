@@ -19,7 +19,7 @@ export default async function middleware(req: NextRequest, event: NextFetchEvent
   if (!req.nextUrl.searchParams.has('error')) {
     const token = await getToken({ req });
     if (token?.studentId != null) {
-      return NextResponse.redirect(new URL('/dashboard', req.url));
+      return NextResponse.redirect(new URL('/tka/dashboard', req.url));
     }
   }
   return NextResponse.next();

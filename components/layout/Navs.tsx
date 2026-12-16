@@ -4,6 +4,7 @@ import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useNavPending } from '@/lib/nav-pending';
 import { useApp } from '@/lib/theme';
+import { useSidebarCollapsed } from '@/lib/sidebar-collapsed';
 import { useStudentCopy } from '@/lib/student-copy';
 import { cycleFontScale, FONT_SCALE_LABEL } from '@/lib/theme';
 import { usePortalTheme } from '@/lib/portal-theme';
@@ -13,6 +14,7 @@ import { BrandImg } from '@/components/ui/BrandImg';
 import { useSession, signOut } from 'next-auth/react';
 import {
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   History,
   House,
@@ -20,28 +22,33 @@ import {
   LogOut,
   Map as MapIcon,
   Target,
+  Trophy,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem {
-  id: 'dashboard' | 'tka' | 'profile';
+  id: 'dashboard' | 'tka' | 'leaderboard' | 'profile';
   icon: string;
   route: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', icon: '⊞', route: '/dashboard' },
+  { id: 'dashboard', icon: '⊞', route: '/tka/dashboard' },
   { id: 'tka', icon: '🎯', route: '/tka' },
+  { id: 'leaderboard', icon: '🏆', route: '/tka/leaderboard' },
   { id: 'profile', icon: '◎', route: '/profile' },
 ];
 
 function NavRoute({
   href,
+  label,
   style,
   children,
 }: {
   href: string;
+  /** Tooltip and accessible name, for links that show only an icon. */
+  label?: string;
   style: React.CSSProperties;
   children: React.ReactNode;
 }) {
@@ -52,6 +59,8 @@ function NavRoute({
   return (
     <button
       type="button"
+      title={label}
+      aria-label={label}
       disabled={!!pendingHref}
       onClick={() => {
         // Pending state only clears when the path changes, so never begin for the current page
@@ -73,8 +82,12 @@ function NavRoute({
 
 function isActive(pathname: string | null, route: string) {
   if (!pathname) return false;
-  if (route === '/dashboard') return pathname === '/dashboard' || pathname.startsWith('/dashboard');
   return pathname === route || pathname.startsWith(route + '/');
+}
+
+/** Longest matching route wins, so /tka/dashboard does not also highlight /tka. */
+function activeRoute(pathname: string | null, routes: string[]) {
+  return routes.filter((r) => isActive(pathname, r)).sort((a, b) => b.length - a.length)[0];
 }
 
 function FontScaleBtn({ border, bg, color, size }: { border: string; bg: string; color: string; size: number }) {
@@ -158,6 +171,20 @@ function navColors(primaryColor: string) {
   };
 }
 
+/** Sidebar and mobile bars: the school colour in light mode, a dark surface in dark mode. */
+function useNavSurface() {
+  const { C, dark } = useApp();
+  const { secondaryColor } = usePortalTheme();
+  const bg = dark ? C.surface : secondaryColor;
+  const activeBg = dark ? C.brand : '#fff';
+  return {
+    bg,
+    nc: navColors(bg),
+    edge: dark ? `1px solid ${C.border}` : 'none',
+    activeItem: { background: activeBg, color: isLightColor(activeBg) ? '#1e293b' : '#fff' },
+  };
+}
+
 interface SidebarMenu {
   label: string;
   href: string;
@@ -174,22 +201,14 @@ interface SidebarModule {
   menus: SidebarMenu[];
 }
 
-/** Add a new module here; the sidebar picks it up in the switcher and by route. */
+/**
+ * Add a new module here; the sidebar picks it up in the switcher and by route.
+ * The first module is the default.
+ */
 function useSidebarModules(): SidebarModule[] {
   const { t } = useApp();
   const tx = useStudentCopy();
   return [
-    {
-      id: 'general',
-      name: t.moduleGeneral,
-      Icon: House,
-      accent: '#7c3aed',
-      match: ['/dashboard', '/profile'],
-      menus: [
-        { label: t.dashboard, href: '/dashboard', Icon: LayoutDashboard },
-        { label: t.profile, href: '/profile', Icon: UserRound },
-      ],
-    },
     {
       id: 'tka',
       name: t.tka,
@@ -197,27 +216,34 @@ function useSidebarModules(): SidebarModule[] {
       accent: '#0369a1',
       match: ['/tka'],
       menus: [
+        { label: t.dashboard, href: '/tka/dashboard', Icon: LayoutDashboard },
         { label: t.tkaMap, href: '/tka', Icon: MapIcon },
+        { label: tx.leaderboard, href: '/tka/leaderboard', Icon: Trophy },
         { label: tx.tryoutHistory, href: '/tka/history', Icon: History },
+      ],
+    },
+    {
+      id: 'general',
+      name: t.moduleGeneral,
+      Icon: House,
+      accent: '#7c3aed',
+      match: ['/profile'],
+      menus: [
+        { label: t.profile, href: '/profile', Icon: UserRound },
       ],
     },
   ];
 }
 
-/** Longest matching href wins, so /tka/history does not also highlight /tka. */
-function activeMenuHref(pathname: string | null, menus: SidebarMenu[]) {
-  return menus
-    .filter((m) => isActive(pathname, m.href))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
-}
-
 function ModuleSwitcher({
   modules,
   active,
+  collapsed,
   nc,
 }: {
   modules: SidebarModule[];
   active: SidebarModule;
+  collapsed: boolean;
   nc: ReturnType<typeof navColors>;
 }) {
   const { C, t, fs } = useApp();
@@ -248,10 +274,13 @@ function ModuleSwitcher({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
+        title={collapsed ? active.name : undefined}
+        aria-label={`${t.moduleLabel}: ${active.name}`}
         style={{
           width: '100%',
           display: 'flex',
           alignItems: 'center',
+          justifyContent: collapsed ? 'center' : undefined,
           gap: 12,
           padding: 12,
           borderRadius: 16,
@@ -263,25 +292,29 @@ function ModuleSwitcher({
         }}
       >
         <active.Icon size={16} style={{ flexShrink: 0 }} />
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span
-            style={{
-              display: 'block',
-              fontSize: fs(10),
-              fontWeight: 700,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
-              color: nc.muted,
-            }}
-          >
-            {t.moduleLabel}
-          </span>
-          <span style={{ display: 'block', fontSize: fs(13), fontWeight: 600, ...ELLIPSIS }}>{active.name}</span>
-        </span>
-        <ChevronDown
-          size={14}
-          style={{ flexShrink: 0, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}
-        />
+        {!collapsed && (
+          <>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span
+                style={{
+                  display: 'block',
+                  fontSize: fs(10),
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  color: nc.muted,
+                }}
+              >
+                {t.moduleLabel}
+              </span>
+              <span style={{ display: 'block', fontSize: fs(13), fontWeight: 600, ...ELLIPSIS }}>{active.name}</span>
+            </span>
+            <ChevronDown
+              size={14}
+              style={{ flexShrink: 0, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}
+            />
+          </>
+        )}
       </button>
 
       {open && (
@@ -289,7 +322,7 @@ function ModuleSwitcher({
           style={{
             position: 'absolute',
             left: 12,
-            right: 12,
+            width: SIDEBAR_WIDTH - 24, // full width even when the sidebar shows icons only
             marginTop: 8,
             padding: 4,
             background: C.surface,
@@ -373,18 +406,22 @@ const ELLIPSIS: React.CSSProperties = {
   textOverflow: 'ellipsis',
 };
 
+// Same as the kreativa-one-app sidebar (w-64, and w-20 when collapsed)
+const SIDEBAR_WIDTH = 256;
+const SIDEBAR_COLLAPSED_WIDTH = 80;
+
 /** Desktop sidebar; layout follows the kreativa-one-app sidebar. */
 export function Sidebar() {
   const { t, lang, setLang, dark, setDark, fs } = useApp();
-  const { secondaryColor } = usePortalTheme();
-  const nc = navColors(secondaryColor);
+  const { bg, nc, edge, activeItem } = useNavSurface();
   const pathname = usePathname();
   const { data: session } = useSession();
   const modules = useSidebarModules();
   const activeModule = modules.find((m) => m.match.some((p) => isActive(pathname, p))) ?? modules[0];
-  const activeHref = activeMenuHref(pathname, activeModule.menus);
+  const activeHref = activeRoute(pathname, activeModule.menus.map((m) => m.href));
   const fullName = session?.user?.fullName || session?.user?.name || 'Student';
   const ini = (fullName.split(' ').map((s) => s[0]).slice(0, 2).join('') || 'S').toUpperCase();
+  const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [logoutOpen, setLogoutOpen] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
@@ -410,11 +447,13 @@ export function Sidebar() {
   return (
     <>
       <aside
+        id="student-sidebar"
         style={{
-          width: 256, // same as kreativa-one-app sidebar (w-64)
+          width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH,
           boxSizing: 'border-box',
-          background: secondaryColor,
+          background: bg,
           color: nc.text,
+          borderRight: edge,
           display: 'flex',
           flexDirection: 'column',
           flexShrink: 0,
@@ -423,22 +462,26 @@ export function Sidebar() {
           height: '100vh',
           zIndex: 30,
           boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
+          transition: 'width .2s ease',
         }}
       >
         {/* Logo + app name */}
         <div
           style={{
-            padding: 20,
+            height: 105,
+            flexShrink: 0,
+            padding: collapsed ? 12 : 20,
             display: 'flex',
             alignItems: 'center',
+            justifyContent: collapsed ? 'center' : undefined,
             gap: 12,
             borderBottom: `1px solid ${nc.border}`,
           }}
         >
           <div
             style={{
-              width: 64,
-              height: 64,
+              width: collapsed ? 56 : 64,
+              height: collapsed ? 56 : 64,
               padding: 6,
               borderRadius: 16,
               flexShrink: 0,
@@ -452,44 +495,81 @@ export function Sidebar() {
           >
             <BrandImg variant="logo" alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
           </div>
-          <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
-            <div style={{ fontSize: fs(16), fontWeight: 700 }}>Kreativa ONE</div>
-            <div style={{ marginTop: 3, fontSize: fs(12), color: nc.text, opacity: 0.8 }}>Student Portal</div>
-          </div>
+          {!collapsed && (
+            <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+              <div style={{ fontSize: fs(16), fontWeight: 700 }}>Kreativa ONE</div>
+              <div style={{ marginTop: 3, fontSize: fs(12), color: nc.text, opacity: 0.8 }}>Student Portal</div>
+            </div>
+          )}
         </div>
 
-        <ModuleSwitcher modules={modules} active={activeModule} nc={nc} />
+        {/* Collapse / expand, on the sidebar's right edge */}
+        <button
+          type="button"
+          onClick={() => setCollapsed(!collapsed)}
+          aria-label={collapsed ? t.expandMenu : t.collapseMenu}
+          title={collapsed ? t.expandMenu : t.collapseMenu}
+          aria-expanded={!collapsed}
+          aria-controls="student-sidebar"
+          style={{
+            position: 'absolute',
+            top: 93,
+            right: -12,
+            zIndex: 70,
+            width: 24,
+            height: 24,
+            padding: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            border: '1px solid rgba(0,0,0,0.12)',
+            borderRadius: '50%',
+            background: '#fff',
+            color: '#1e293b',
+            boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+            cursor: 'pointer',
+          }}
+        >
+          {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+        </button>
+
+        <ModuleSwitcher modules={modules} active={activeModule} collapsed={collapsed} nc={nc} />
 
         {/* Menus of the active module */}
         <nav style={{ flex: 1, minHeight: 0, padding: '0 12px 16px', overflowY: 'auto' }}>
-          <div
-            style={{
-              padding: '8px 12px',
-              fontSize: fs(10),
-              fontWeight: 700,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
-              color: nc.muted,
-            }}
-          >
-            Menu
-          </div>
+          {!collapsed && (
+            <div
+              style={{
+                padding: '8px 12px',
+                fontSize: fs(10),
+                fontWeight: 700,
+                letterSpacing: '0.1em',
+                textTransform: 'uppercase',
+                color: nc.muted,
+              }}
+            >
+              Menu
+            </div>
+          )}
           {activeModule.menus.map((m) => {
             const active = m.href === activeHref;
             return (
               <NavRoute
                 key={m.href}
                 href={m.href}
+                label={collapsed ? m.label : undefined}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
+                  justifyContent: collapsed ? 'center' : undefined,
                   gap: 12,
                   width: '100%',
+                  minHeight: 41,
                   padding: '10px 12px',
                   marginBottom: 2,
                   borderRadius: 16,
-                  background: active ? '#fff' : 'transparent',
-                  color: active ? '#1e293b' : nc.text,
+                  background: active ? activeItem.background : 'transparent',
+                  color: active ? activeItem.color : nc.text,
                   boxShadow: active ? '0 4px 6px rgba(0,0,0,0.1)' : 'none',
                   fontFamily: 'inherit',
                   fontSize: fs(14),
@@ -499,7 +579,7 @@ export function Sidebar() {
                 }}
               >
                 <m.Icon size={16} style={{ flexShrink: 0 }} />
-                {m.label}
+                {!collapsed && m.label}
               </NavRoute>
             );
           })}
@@ -507,33 +587,42 @@ export function Sidebar() {
 
         {/* User footer */}
         <div style={{ padding: 12, borderTop: `1px solid ${nc.border}` }}>
-          <div style={{ padding: 12, borderRadius: 16, background: 'rgba(0,0,0,0.2)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ padding: collapsed ? '12px 4px 4px' : 12, borderRadius: 16, background: 'rgba(0,0,0,0.2)' }}>
+            <div
+              title={collapsed ? fullName : undefined}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : undefined, gap: 12 }}
+            >
               <Av ini={ini} size={32} bg={nc.avBg} fgColor={nc.avFg} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: fs(13), fontWeight: 600, ...ELLIPSIS }}>{fullName}</div>
-                <div style={{ fontSize: fs(11), color: nc.muted, ...ELLIPSIS }}>{session?.user?.email ?? ''}</div>
-              </div>
+              {!collapsed && (
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: fs(13), fontWeight: 600, ...ELLIPSIS }}>{fullName}</div>
+                  <div style={{ fontSize: fs(11), color: nc.muted, ...ELLIPSIS }}>{session?.user?.email ?? ''}</div>
+                </div>
+              )}
             </div>
 
-            <div style={{ display: 'flex', gap: 6, margin: '10px 0 6px' }}>
-              <button type="button" onClick={() => setDark((d) => !d)} aria-label="Toggle theme" style={toggleStyle}>
-                {dark ? '☀️' : '🌙'}
-              </button>
-              <FontScaleBtn border={nc.border} bg={nc.btnBg} color={nc.text} size={fs(12)} />
-              <button
-                type="button"
-                onClick={() => setLang((l) => (l === 'id' ? 'en' : 'id'))}
-                aria-label="Toggle language"
-                style={toggleStyle}
-              >
-                {lang === 'id' ? 'EN' : 'ID'}
-              </button>
-            </div>
+            {!collapsed && (
+              <div style={{ display: 'flex', gap: 6, margin: '10px 0 6px' }}>
+                <button type="button" onClick={() => setDark((d) => !d)} aria-label="Toggle theme" style={toggleStyle}>
+                  {dark ? '☀️' : '🌙'}
+                </button>
+                <FontScaleBtn border={nc.border} bg={nc.btnBg} color={nc.text} size={fs(12)} />
+                <button
+                  type="button"
+                  onClick={() => setLang((l) => (l === 'id' ? 'en' : 'id'))}
+                  aria-label="Toggle language"
+                  style={toggleStyle}
+                >
+                  {lang === 'id' ? 'EN' : 'ID'}
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
               onClick={() => setLogoutOpen(true)}
+              title={collapsed ? t.logout : undefined}
+              aria-label={t.logout}
               style={{
                 width: '100%',
                 display: 'flex',
@@ -550,8 +639,8 @@ export function Sidebar() {
                 cursor: 'pointer',
               }}
             >
-              <LogOut size={13} />
-              {t.logout}
+              <LogOut size={collapsed ? 16 : 13} />
+              {!collapsed && t.logout}
             </button>
           </div>
         </div>
@@ -602,7 +691,7 @@ export function TopNav() {
       </div>
       <nav style={{ display: 'flex', gap: 2 }}>
         {NAV_ITEMS.map((n) => {
-          const active = isActive(pathname, n.route);
+          const active = n.route === activeRoute(pathname, NAV_ITEMS.map((x) => x.route));
           return (
             <NavRoute
               key={n.id}
@@ -642,16 +731,16 @@ export function MobileTopBar({
   onBack?: () => void;
 }) {
   const { t, dark, setDark, lang, setLang, fs, fontScale, setFontScale } = useApp();
-  const { secondaryColor } = usePortalTheme();
-  const nc = navColors(secondaryColor);
+  const { bg, nc, edge } = useNavSurface();
   const pathname = usePathname();
   const { data: session } = useSession();
   const router = useRouter();
   const fullName = session?.user?.fullName || session?.user?.name || 'Student';
   const ini = (fullName.split(' ').map((s) => s[0]).slice(0, 2).join('') || 'S').toUpperCase();
   const titleMap: Record<string, string> = {
-    '/dashboard': t.dashboard,
+    '/tka/dashboard': t.dashboard,
     '/tka': t.tka,
+    '/tka/leaderboard': t.leaderboard,
     '/profile': t.profile,
   };
   const computedTitle = title ?? (pathname ? titleMap[pathname] : undefined) ?? 'Kreativa';
@@ -663,8 +752,8 @@ export function MobileTopBar({
         position: 'sticky',
         top: 0,
         zIndex: 99,
-        background: secondaryColor,
-        borderBottom: 'none',
+        background: bg,
+        borderBottom: edge,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -776,8 +865,7 @@ export function MobileTopBar({
 
 export function BottomNav() {
   const { t, fs } = useApp();
-  const { secondaryColor } = usePortalTheme();
-  const nc = navColors(secondaryColor);
+  const { bg, nc, edge } = useNavSurface();
   const pathname = usePathname();
   return (
     <nav
@@ -787,8 +875,8 @@ export function BottomNav() {
         left: 0,
         right: 0,
         zIndex: 100,
-        background: secondaryColor,
-        borderTop: 'none',
+        background: bg,
+        borderTop: edge,
         display: 'flex',
         justifyContent: 'space-around',
         padding: '8px 0 12px',
@@ -796,7 +884,7 @@ export function BottomNav() {
       }}
     >
       {NAV_ITEMS.map((n) => {
-        const active = isActive(pathname, n.route);
+        const active = n.route === activeRoute(pathname, NAV_ITEMS.map((x) => x.route));
         return (
           <NavRoute
             key={n.id}

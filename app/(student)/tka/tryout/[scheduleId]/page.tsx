@@ -139,7 +139,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
 
   if (loading) {
     return (
-      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(14) }}>
+      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(16) }}>
         {t.loading}
       </div>
     );
@@ -154,10 +154,10 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
         <div style={{ textAlign: 'center', fontSize: 48, marginBottom: 12 }}>
           {['', '⭐', '⭐⭐', '⭐⭐⭐'][result.stars] || '🎯'}
         </div>
-        <h2 style={{ textAlign: 'center', fontSize: fs(22), fontWeight: 900, color: C.text, marginBottom: 4 }}>
+        <h2 style={{ textAlign: 'center', fontSize: fs(24), fontWeight: 900, color: C.text, marginBottom: 4 }}>
           {t.tkaSessionDone}
         </h2>
-        <p style={{ textAlign: 'center', fontSize: fs(13), color: C.textSub, marginBottom: 24 }}>
+        <p style={{ textAlign: 'center', fontSize: fs(15), color: C.textSub, marginBottom: 24 }}>
           {'★'.repeat(result.stars)}{'☆'.repeat(3 - result.stars)}
         </p>
 
@@ -173,7 +173,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
           }}
         >
           <div style={{ fontSize: fs(48), fontWeight: 900, lineHeight: 1 }}>
-            {pct.toFixed(1)}<span style={{ fontSize: fs(20), opacity: 0.8 }}>%</span>
+            {pct.toFixed(1)}<span style={{ fontSize: fs(24), opacity: 0.8 }}>%</span>
           </div>
           <div style={{ marginTop: 16, height: 10, background: 'rgba(255,255,255,0.2)', borderRadius: 5, overflow: 'hidden' }}>
             <div style={{ height: '100%', width: `${pct}%`, background: '#6ee7b7', borderRadius: 5 }} />
@@ -183,8 +183,8 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
         {/* Stats row */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 24 }}>
           {[
-            { label: tx.correct, value: result.correctItems, color: '#059669', bg: '#ecfdf5', border: '#6ee7b7' },
-            { label: tx.wrong, value: wrongCount,          color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' },
+            { label: tx.correct, value: result.correctItems, color: C.green, bg: C.greenLight, border: '#6ee7b7' },
+            { label: tx.wrong, value: wrongCount,          color: C.red, bg: C.redLight, border: '#fca5a5' },
             { label: tx.total, value: result.totalItems,   color: C.text,   bg: C.surface2, border: C.border },
           ].map(({ label, value, color, bg, border }) => (
             <div
@@ -198,7 +198,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
               }}
             >
               <div style={{ fontSize: fs(28), fontWeight: 900, color }}>{value}</div>
-              <div style={{ fontSize: fs(11), color: C.textSub, marginTop: 2 }}>{label}</div>
+              <div style={{ fontSize: fs(13), color: C.textSub, marginTop: 2 }}>{label}</div>
             </div>
           ))}
         </div>
@@ -213,7 +213,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
               border: `1px solid ${C.border}`,
               borderRadius: 12,
               padding: '12px',
-              fontSize: fs(13),
+              fontSize: fs(15),
               fontWeight: 600,
               color: C.text,
               cursor: 'pointer',
@@ -230,7 +230,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
               border: 'none',
               borderRadius: 12,
               padding: '12px',
-              fontSize: fs(13),
+              fontSize: fs(15),
               fontWeight: 700,
               cursor: 'pointer',
             }}
@@ -257,7 +257,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
             background: C.surface2,
           }}
         >
-          <div style={{ fontSize: fs(11), fontWeight: 700, color: C.textSub, marginBottom: 10 }}>
+          <div style={{ fontSize: fs(13), fontWeight: 700, color: C.textSub, marginBottom: 10 }}>
             {tx.questions} ({answeredCount}/{items.length})
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
@@ -274,9 +274,9 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                     width: 28, height: 28,
                     borderRadius: 6,
                     border: `1px solid ${C.border}`,
-                    background: isAnswered ? '#ecfdf5' : C.surface,
-                    color: isAnswered ? '#059669' : C.textSub,
-                    fontSize: fs(11),
+                    background: isAnswered ? C.greenLight : C.surface,
+                    color: isAnswered ? C.green : C.textSub,
+                    fontSize: fs(13),
                     fontWeight: 700,
                     cursor: 'pointer',
                   }}
@@ -320,9 +320,9 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                     style={{
                       width: 28, height: 28, borderRadius: 6, flexShrink: 0,
                       border: `1px solid ${C.border}`,
-                      background: isAnswered ? '#ecfdf5' : C.surface2,
-                      color: isAnswered ? '#059669' : C.textSub,
-                      fontSize: fs(10), fontWeight: 700, cursor: 'pointer',
+                      background: isAnswered ? C.greenLight : C.surface2,
+                      color: isAnswered ? C.green : C.textSub,
+                      fontSize: fs(13), fontWeight: 700, cursor: 'pointer',
                     }}
                   >
                     {idx + 1}
@@ -335,9 +335,9 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
           {/* Timer */}
           <div
             style={{
-              fontSize: fs(15),
+              fontSize: fs(17),
               fontWeight: 800,
-              color: timeLeft < 300 ? '#dc2626' : C.text,
+              color: timeLeft < 300 ? C.red : C.text,
               flexShrink: 0,
             }}
           >
@@ -345,7 +345,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
           </div>
 
           {!bp.isMobile && (
-            <div style={{ flex: 1, fontSize: fs(12), color: C.textSub }}>
+            <div style={{ flex: 1, fontSize: fs(14), color: C.textSub }}>
               {answeredCount}/{items.length} {tx.answered} · {saved ? `✓ ${tx.saved}` : tx.saving}
             </div>
           )}
@@ -355,7 +355,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
             style={{
               background: '#6366f1', color: '#fff', border: 'none',
               borderRadius: 8, padding: '8px 16px',
-              fontSize: fs(13), fontWeight: 700, cursor: 'pointer', flexShrink: 0,
+              fontSize: fs(15), fontWeight: 700, cursor: 'pointer', flexShrink: 0,
             }}
           >
             {t.tkaSubmit}
@@ -382,13 +382,13 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                   scrollMarginTop: 70,
                 }}
               >
-                <div style={{ fontSize: fs(11), fontWeight: 700, color: C.textSub, marginBottom: 8 }}>
+                <div style={{ fontSize: fs(13), fontWeight: 700, color: C.textSub, marginBottom: 8 }}>
                   {tx.questionNo(idx + 1)}
                 </div>
 
                 <span
                   dangerouslySetInnerHTML={{ __html: item.stemHtml }}
-                  style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7, display: 'block', marginBottom: 16 }}
+                  style={{ fontSize: fs(17), color: C.text, lineHeight: 1.7, display: 'block', marginBottom: 16 }}
                 />
 
                 {/* MC / multi */}
@@ -410,7 +410,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                             }
                           }}
                           style={{
-                            background: sel ? '#ede9fe' : C.surface,
+                            background: sel ? C.brandLight : C.surface,
                             border: `1.5px solid ${sel ? '#a78bfa' : C.border}`,
                             borderRadius: 10,
                             padding: '12px 16px',
@@ -424,7 +424,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                           <span style={{ fontWeight: 700, color: sel ? '#6366f1' : C.textSub, flexShrink: 0 }}>
                             {opt.key}.
                           </span>
-                          <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(14), color: C.text }} />
+                          <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(16), color: C.text }} />
                         </button>
                       );
                     })}
@@ -453,7 +453,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                         >
                           <span
                             dangerouslySetInnerHTML={{ __html: opt.textHtml }}
-                            style={{ flex: 1, fontSize: fs(14), color: C.text }}
+                            style={{ flex: 1, fontSize: fs(16), color: C.text }}
                           />
                           <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                             {(['true', 'false'] as const).map((val) => {
@@ -472,10 +472,10 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                                     padding: '5px 12px',
                                     borderRadius: 6,
                                     border: `1.5px solid ${sel ? '#6366f1' : C.border}`,
-                                    background: sel ? '#ede9fe' : C.surface2,
+                                    background: sel ? C.brandLight : C.surface2,
                                     color: sel ? '#6366f1' : C.textSub,
                                     fontWeight: 700,
-                                    fontSize: fs(12),
+                                    fontSize: fs(14),
                                     cursor: 'pointer',
                                   }}
                                 >
@@ -502,7 +502,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                       border: `1.5px solid ${C.border}`,
                       borderRadius: 10,
                       padding: '12px 16px',
-                      fontSize: fs(15),
+                      fontSize: fs(17),
                       color: C.text,
                       background: C.surface,
                       boxSizing: 'border-box',
@@ -521,7 +521,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
             style={{
               background: '#6366f1', color: '#fff', border: 'none',
               borderRadius: 10, padding: '14px 40px',
-              fontSize: fs(15), fontWeight: 700, cursor: 'pointer',
+              fontSize: fs(17), fontWeight: 700, cursor: 'pointer',
             }}
           >
             {t.tkaSubmit}
@@ -547,10 +547,10 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ fontSize: fs(18), fontWeight: 800, color: C.text, marginBottom: 10 }}>
+            <div style={{ fontSize: fs(20), fontWeight: 800, color: C.text, marginBottom: 10 }}>
               {tx.submitTitle}
             </div>
-            <div style={{ fontSize: fs(13), color: C.textSub, marginBottom: 20 }}>
+            <div style={{ fontSize: fs(15), color: C.textSub, marginBottom: 20 }}>
               {tx.submitDesc(answeredCount, items.length)}
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
@@ -558,7 +558,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                 onClick={() => setShowConfirm(false)}
                 style={{
                   flex: 1, background: C.surface2, border: `1px solid ${C.border}`,
-                  borderRadius: 10, padding: '10px', fontSize: fs(13), color: C.text, cursor: 'pointer',
+                  borderRadius: 10, padding: '10px', fontSize: fs(15), color: C.text, cursor: 'pointer',
                 }}
               >
                 {t.cancel}
@@ -568,7 +568,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                 disabled={submitting}
                 style={{
                   flex: 1, background: '#6366f1', color: '#fff', border: 'none',
-                  borderRadius: 10, padding: '10px', fontSize: fs(13), fontWeight: 700, cursor: 'pointer',
+                  borderRadius: 10, padding: '10px', fontSize: fs(15), fontWeight: 700, cursor: 'pointer',
                 }}
               >
                 {submitting ? '...' : tx.submitYes}
