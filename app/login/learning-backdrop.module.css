@@ -1,0 +1,167 @@
+.root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fff;
+  --px: 0;
+  --py: 0;
+}
+
+/* Graph-paper grid, strongest in the middle, drifting slowly */
+.grid {
+  position: absolute;
+  inset: -48px;
+  opacity: 0.09;
+  background-image:
+    linear-gradient(to right, #fff 1px, transparent 1px),
+    linear-gradient(to bottom, #fff 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 60% 45%, #000 0%, transparent 72%);
+  animation: gridDrift 40s linear infinite;
+}
+
+/* slot = parallax layer, float = rise + focus in/out, sway = sideways drift */
+.slot {
+  position: absolute;
+  white-space: nowrap;
+  transform: translate3d(calc(var(--px) * var(--shift) * 1px), calc(var(--py) * var(--shift) * 1px), 0);
+}
+.float {
+  opacity: 0;
+  animation: float var(--dur) linear var(--delay) infinite;
+  will-change: transform, opacity;
+}
+.sway {
+  font-size: var(--size);
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.35);
+  animation: sway calc(var(--dur) * 0.37) ease-in-out var(--delay) infinite alternate;
+}
+.term {
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.72em;
+}
+
+.sketch {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+  filter: drop-shadow(0 1px 8px rgb(0 0 0 / 0.3));
+  transform: translate3d(calc(var(--px) * var(--shift, 10) * 1px), calc(var(--py) * var(--shift, 10) * 1px), 0);
+}
+.sketch text {
+  fill: #fff;
+  stroke: none;
+  font-family: KaTeX_Math, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 13px;
+}
+.faint { opacity: 0.45; }
+.dashed { stroke-dasharray: 3 4; }
+.solid { fill: #fff; stroke: none; }
+
+/* Hand-drawn: stroke draws on, holds, then fades */
+.draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw var(--cycle, 14s) ease-in-out calc(var(--phase, 0s) + var(--d, 0s)) infinite;
+}
+/* Guide lines appear after the outline, on the same clock so shapes can be swapped cleanly */
+.drawLate { opacity: 0; animation: afterDraw var(--cycle, 14s) ease-in-out var(--phase, 0s) infinite; }
+.area { fill: #fff; stroke: none; opacity: 0; animation: area var(--cycle, 14s) ease-in-out var(--phase, 0s) infinite; }
+.fadeCycle { opacity: 0; animation: fadeCycle var(--cycle, 9s) ease-in-out var(--phase, 0s) infinite; }
+.sketch text.shapeName {
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.afterDraw { opacity: 0; animation: afterDraw var(--cycle, 14s) ease-in-out var(--phase, 0s) infinite; }
+.electron {
+  offset-rotate: 0deg;
+  animation: orbit var(--dur, 4s) linear var(--delay, 0s) infinite;
+}
+.pie {
+  stroke-width: 32;
+  stroke-linecap: butt;
+  stroke-dasharray: 100.53;
+  animation: pie 12s ease-in-out infinite;
+  opacity: 0.55;
+}
+.pieLabel { opacity: 0.25; animation: pieLabel 12s linear var(--d) infinite; }
+
+@keyframes gridDrift { to { transform: translate3d(48px, 48px, 0); } }
+@keyframes float {
+  0%   { opacity: 0; transform: translate3d(0, 44px, 0) scale(0.92); filter: blur(8px); }
+  14%  { opacity: var(--o); filter: blur(var(--blur)); }
+  84%  { opacity: var(--o); filter: blur(var(--blur)); }
+  100% { opacity: 0; transform: translate3d(0, -64px, 0) scale(1.05); filter: blur(8px); }
+}
+@keyframes sway {
+  from { transform: translateX(-12px) rotate(-1.5deg); }
+  to   { transform: translateX(12px) rotate(1.5deg); }
+}
+@keyframes draw {
+  0%   { stroke-dashoffset: 1; opacity: 1; }
+  24%  { stroke-dashoffset: 0; opacity: 1; }
+  86%  { stroke-dashoffset: 0; opacity: 1; }
+  96%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes fadeCycle {
+  0% { opacity: 0; }
+  12%, 86% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes area {
+  0%, 22% { opacity: 0; }
+  34%, 86% { opacity: 0.12; }
+  96%, 100% { opacity: 0; }
+}
+@keyframes afterDraw {
+  0%, 22% { opacity: 0; }
+  30%, 86% { opacity: 1; }
+  96%, 100% { opacity: 0; }
+}
+@keyframes orbit { to { offset-distance: 100%; } }
+@keyframes pie {
+  0%, 8%    { stroke-dashoffset: 100.53; }
+  16%, 33%  { stroke-dashoffset: 75.4; }
+  41%, 58%  { stroke-dashoffset: 50.27; }
+  66%, 88%  { stroke-dashoffset: 25.13; }
+  100%      { stroke-dashoffset: 100.53; }
+}
+@keyframes pieLabel {
+  0%, 15% { opacity: 0.25; }
+  17%, 39% { opacity: 1; }
+  41%, 100% { opacity: 0.25; }
+}
+
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  background: currentColor;
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .grid, .sway, .electron, .pie, .caret { animation: none; }
+  .float { animation: none; opacity: var(--o); filter: blur(var(--blur)); }
+  .draw { animation: none; stroke-dashoffset: 0; }
+  .afterDraw, .drawLate, .pieLabel { animation: none; opacity: 1; }
+  .area { animation: none; opacity: 0.12; }
+  .fadeCycle { animation: none; opacity: 1; }
+  .pie { stroke-dashoffset: 25.13; }
+}
