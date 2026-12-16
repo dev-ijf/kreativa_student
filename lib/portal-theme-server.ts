@@ -9,6 +9,7 @@ import {
 } from '@/lib/local-tenant';
 
 export interface ServerPortalTheme {
+  tenant: LocalTenant;
   logoUrl: string;
   secondaryLogoUrl: string;
   primaryColor: string;
@@ -19,7 +20,7 @@ export interface ServerPortalTheme {
   welcomeText: string;
 }
 
-const DEFAULTS: ServerPortalTheme = {
+const DEFAULTS: Omit<ServerPortalTheme, 'tenant'> = {
   logoUrl: 'https://wd3lgpnenu4vqgjs.public.blob.vercel-storage.com/portal-themes/logo/1780477108028-logo-KGS-normal.png',
   secondaryLogoUrl: 'https://wd3lgpnenu4vqgjs.public.blob.vercel-storage.com/portal-themes/secondary-logo/1784089484064-LOGO_KREATIVA_NEGATIF.png',
   primaryColor: '#ffffff',
@@ -40,7 +41,7 @@ function extractDomainKey(host: string): string {
   return h;
 }
 
-async function fetchThemeRow(key: string): Promise<ServerPortalTheme> {
+async function fetchThemeRow(key: string): Promise<Omit<ServerPortalTheme, 'tenant'>> {
   try {
     const rows = await query<{
       logo_url: string | null;
@@ -116,8 +117,9 @@ export async function getPortalTheme(host: string): Promise<ServerPortalTheme> {
 
   return {
     ...theme,
+    tenant: key.includes('talentajuara') ? 'talenta' : 'kreativa',
     // Fixed browser title per school; overrides core_portal_themes.portal_title
-    portalTitle: key.includes('talentajuara') ? 'Talenta One | Student' : 'Kreativa One | Student',
+    portalTitle: key.includes('talentajuara') ? 'Talenta One | Student' : 'Kreativa ONE | Student Portal',
     // core_portal_themes.login_bg_url is the primary source;
     // core_settings.login_bg_url is a global fallback for tenants without a theme row value
     loginBgUrl: theme.loginBgUrl || settingsBgUrl,

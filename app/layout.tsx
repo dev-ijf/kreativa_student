@@ -21,11 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: portalTheme.portalTitle,
     description: 'Student adaptive learning platform',
-    icons: {
-      icon: portalTheme.faviconUrl,
-      shortcut: portalTheme.faviconUrl,
-      apple: portalTheme.faviconUrl,
-    },
+    // Favicon links are set only by DynamicFavicon, which falls back to a local copy
   };
 }
 

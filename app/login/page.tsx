@@ -1,3 +1,4 @@
+import { BrandImg } from '@/components/ui/BrandImg';
 import { Suspense } from 'react';
 import { headers } from 'next/headers';
 import katex from 'katex';
@@ -74,14 +75,11 @@ export default async function LoginPage() {
         <div className="absolute top-40 right-12 w-20 h-20 rounded-full opacity-5 bg-white" />
 
         <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm relative z-10">
-          {theme.secondaryLogoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={theme.secondaryLogoUrl}
-              alt={theme.portalTitle}
-              className="h-24 w-auto object-contain mb-8"
-            />
-          )}
+          <BrandImg
+            variant="logo-negative"
+            alt={theme.portalTitle}
+            className="h-24 w-auto object-contain mb-8"
+          />
 
           <h1 className="text-2xl font-bold text-white text-center mb-3">
             {t.title}

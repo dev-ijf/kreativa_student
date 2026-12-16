@@ -9,6 +9,7 @@ import { DynamicFavicon } from '@/components/layout/DynamicFavicon';
 interface ProvidersProps {
   initialLang: 'id' | 'en';
   portalTheme?: {
+    tenant: 'kreativa' | 'talenta';
     logoUrl: string;
     secondaryLogoUrl: string;
     primaryColor: string;

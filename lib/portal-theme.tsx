@@ -3,6 +3,8 @@
 import React, { createContext, useContext } from 'react';
 
 export interface PortalTheme {
+  /** Folder in public/brand/ that holds this school's fallback logos. */
+  tenant: 'kreativa' | 'talenta';
   logoUrl: string;
   secondaryLogoUrl: string;
   primaryColor: string;
@@ -15,6 +17,7 @@ export interface PortalTheme {
 }
 
 const DEFAULTS: PortalTheme = {
+  tenant: 'kreativa',
   logoUrl: 'https://wd3lgpnenu4vqgjs.public.blob.vercel-storage.com/portal-themes/logo/1780477108028-logo-KGS-normal.png',
   secondaryLogoUrl: 'https://wd3lgpnenu4vqgjs.public.blob.vercel-storage.com/portal-themes/secondary-logo/1784089484064-LOGO_KREATIVA_NEGATIF.png',
   primaryColor: '#ffffff',
@@ -34,6 +37,7 @@ export function usePortalTheme(): PortalTheme {
 
 interface Props {
   initialTheme?: {
+    tenant: 'kreativa' | 'talenta';
     logoUrl: string;
     secondaryLogoUrl: string;
     primaryColor: string;

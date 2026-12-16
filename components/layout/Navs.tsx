@@ -4,11 +4,26 @@ import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useNavPending } from '@/lib/nav-pending';
 import { useApp } from '@/lib/theme';
+import { useStudentCopy } from '@/lib/student-copy';
 import { cycleFontScale, FONT_SCALE_LABEL } from '@/lib/theme';
 import { usePortalTheme } from '@/lib/portal-theme';
 import { isLightColor } from '@/lib/color-utils';
 import { Av, ConfirmDialog } from '@/components/ui';
+import { BrandImg } from '@/components/ui/BrandImg';
 import { useSession, signOut } from 'next-auth/react';
+import {
+  ChevronDown,
+  ChevronRight,
+  History,
+  House,
+  LayoutDashboard,
+  LogOut,
+  Map as MapIcon,
+  Target,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
+
 export interface NavItem {
   id: 'dashboard' | 'tka' | 'profile';
   icon: string;
@@ -31,6 +46,7 @@ function NavRoute({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { pendingHref, begin } = useNavPending();
   const busy = pendingHref === href;
   return (
@@ -38,6 +54,8 @@ function NavRoute({
       type="button"
       disabled={!!pendingHref}
       onClick={() => {
+        // Pending state only clears when the path changes, so never begin for the current page
+        if (pathname === href) return;
         begin(href);
         router.push(href);
       }}
@@ -140,12 +158,231 @@ function navColors(primaryColor: string) {
   };
 }
 
+interface SidebarMenu {
+  label: string;
+  href: string;
+  Icon: LucideIcon;
+}
+
+interface SidebarModule {
+  id: string;
+  name: string;
+  Icon: LucideIcon;
+  accent: string;
+  /** Route prefixes that belong to this module. */
+  match: string[];
+  menus: SidebarMenu[];
+}
+
+/** Add a new module here; the sidebar picks it up in the switcher and by route. */
+function useSidebarModules(): SidebarModule[] {
+  const { t } = useApp();
+  const tx = useStudentCopy();
+  return [
+    {
+      id: 'general',
+      name: t.moduleGeneral,
+      Icon: House,
+      accent: '#7c3aed',
+      match: ['/dashboard', '/profile'],
+      menus: [
+        { label: t.dashboard, href: '/dashboard', Icon: LayoutDashboard },
+        { label: t.profile, href: '/profile', Icon: UserRound },
+      ],
+    },
+    {
+      id: 'tka',
+      name: t.tka,
+      Icon: Target,
+      accent: '#0369a1',
+      match: ['/tka'],
+      menus: [
+        { label: t.tkaMap, href: '/tka', Icon: MapIcon },
+        { label: tx.tryoutHistory, href: '/tka/history', Icon: History },
+      ],
+    },
+  ];
+}
+
+/** Longest matching href wins, so /tka/history does not also highlight /tka. */
+function activeMenuHref(pathname: string | null, menus: SidebarMenu[]) {
+  return menus
+    .filter((m) => isActive(pathname, m.href))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+}
+
+function ModuleSwitcher({
+  modules,
+  active,
+  nc,
+}: {
+  modules: SidebarModule[];
+  active: SidebarModule;
+  nc: ReturnType<typeof navColors>;
+}) {
+  const { C, t, fs } = useApp();
+  const router = useRouter();
+  const { pendingHref, begin } = useNavPending();
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} style={{ padding: '16px 12px', position: 'relative', zIndex: 60 }}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          padding: 12,
+          borderRadius: 16,
+          border: `1px solid ${nc.border}`,
+          background: 'rgba(0,0,0,0.15)',
+          color: nc.text,
+          textAlign: 'left',
+          cursor: 'pointer',
+        }}
+      >
+        <active.Icon size={16} style={{ flexShrink: 0 }} />
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span
+            style={{
+              display: 'block',
+              fontSize: fs(10),
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              color: nc.muted,
+            }}
+          >
+            {t.moduleLabel}
+          </span>
+          <span style={{ display: 'block', fontSize: fs(13), fontWeight: 600, ...ELLIPSIS }}>{active.name}</span>
+        </span>
+        <ChevronDown
+          size={14}
+          style={{ flexShrink: 0, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}
+        />
+      </button>
+
+      {open && (
+        <div
+          style={{
+            position: 'absolute',
+            left: 12,
+            right: 12,
+            marginTop: 8,
+            padding: 4,
+            background: C.surface,
+            border: `1px solid ${C.border}`,
+            borderRadius: 16,
+            boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
+          }}
+        >
+          <div
+            style={{
+              padding: '10px 12px 8px',
+              fontSize: fs(10),
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              color: C.textSub,
+            }}
+          >
+            {t.switchModule}
+          </div>
+          {modules.map((m) => {
+            const current = m.id === active.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                disabled={!!pendingHref}
+                aria-current={current || undefined}
+                onClick={() => {
+                  setOpen(false);
+                  if (current) return;
+                  begin(m.menus[0].href);
+                  router.push(m.menus[0].href);
+                }}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '9px 10px',
+                  marginBottom: 2,
+                  border: 'none',
+                  borderRadius: 12,
+                  background: current ? C.surface2 : 'transparent',
+                  color: C.text,
+                  fontSize: fs(13),
+                  fontWeight: 500,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 8,
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: m.accent,
+                    color: '#fff',
+                  }}
+                >
+                  <m.Icon size={16} />
+                </span>
+                <span style={{ flex: 1, minWidth: 0, ...ELLIPSIS }}>{m.name}</span>
+                {current && <ChevronRight size={14} color={C.textSub} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const ELLIPSIS: React.CSSProperties = {
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+};
+
+/** Desktop sidebar; layout follows the kreativa-one-app sidebar. */
 export function Sidebar() {
   const { t, lang, setLang, dark, setDark, fs } = useApp();
-  const { secondaryLogoUrl, secondaryColor } = usePortalTheme();
+  const { secondaryColor } = usePortalTheme();
   const nc = navColors(secondaryColor);
   const pathname = usePathname();
   const { data: session } = useSession();
+  const modules = useSidebarModules();
+  const activeModule = modules.find((m) => m.match.some((p) => isActive(pathname, p))) ?? modules[0];
+  const activeHref = activeMenuHref(pathname, activeModule.menus);
   const fullName = session?.user?.fullName || session?.user?.name || 'Student';
   const ini = (fullName.split(' ').map((s) => s[0]).slice(0, 2).join('') || 'S').toUpperCase();
   const [logoutOpen, setLogoutOpen] = React.useState(false);
@@ -157,159 +394,168 @@ export function Sidebar() {
     await signOut({ callbackUrl: '/login' });
   };
 
+  const toggleStyle: React.CSSProperties = {
+    flex: 1,
+    padding: '5px 0',
+    border: `1px solid ${nc.border}`,
+    borderRadius: 8,
+    background: nc.btnBg,
+    color: nc.text,
+    fontFamily: 'inherit',
+    fontSize: fs(12),
+    fontWeight: 700,
+    cursor: 'pointer',
+  };
+
   return (
-    <aside
-      style={{
-        width: 220,
-        background: secondaryColor,
-        borderRight: `1px solid ${nc.border}`,
-        display: 'flex',
-        flexDirection: 'column',
-        flexShrink: 0,
-        position: 'sticky',
-        top: 0,
-        height: '100vh',
-      }}
-    >
-      {/* Logo */}
-      <div
+    <>
+      <aside
         style={{
-          padding: '18px 16px 14px',
-          borderBottom: `1px solid ${nc.border}`,
+          width: 256, // same as kreativa-one-app sidebar (w-64)
+          boxSizing: 'border-box',
+          background: secondaryColor,
+          color: nc.text,
+          display: 'flex',
+          flexDirection: 'column',
+          flexShrink: 0,
+          position: 'sticky',
+          top: 0,
+          height: '100vh',
+          zIndex: 30,
+          boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)',
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={secondaryLogoUrl}
-          alt="Kreativa"
-          style={{ width: '100%', maxWidth: 160, height: 'auto', display: 'block' }}
-        />
-      </div>
-
-      {/* Nav links */}
-      <nav style={{ flex: 1, padding: '10px 8px', overflowY: 'auto' }}>
-        {NAV_ITEMS.map((n) => {
-          const active = isActive(pathname, n.route);
-          return (
-            <NavRoute
-              key={n.id}
-              href={n.route}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: 8,
-                background: active ? nc.activeBg : 'transparent',
-                color: active ? nc.activeColor : nc.muted,
-                fontFamily: 'inherit',
-                fontSize: fs(15),
-                fontWeight: active ? 700 : 400,
-                marginBottom: 2,
-                textAlign: 'left',
-                transition: 'background .15s, color .15s',
-              }}
-            >
-              <span style={{ fontSize: fs(18) }}>{n.icon}</span>
-              {t[n.id]}
-            </NavRoute>
-          );
-        })}
-      </nav>
-
-      {/* User info + controls + logout */}
-      <div style={{ padding: '8px 10px', borderTop: `1px solid ${nc.border}` }}>
-        {/* Dark / Font / Language toggles */}
-        <div style={{ display: 'flex', gap: 5, marginBottom: 8 }}>
-          <button
-            onClick={() => setDark((d) => !d)}
-            aria-label="Toggle theme"
-            style={{
-              flex: 1,
-              padding: '5px 0',
-              border: `1px solid ${nc.border}`,
-              borderRadius: 7,
-              background: nc.btnBg,
-              color: nc.text,
-              fontFamily: 'inherit',
-              fontSize: fs(14),
-              cursor: 'pointer',
-            }}
-          >
-            {dark ? '☀️' : '🌙'}
-          </button>
-          <FontScaleBtn border={nc.border} bg={nc.btnBg} color={nc.text} size={fs(12)} />
-          <button
-            onClick={() => setLang((l) => (l === 'id' ? 'en' : 'id'))}
-            aria-label="Toggle language"
-            style={{
-              flex: 1,
-              padding: '5px 0',
-              border: `1px solid ${nc.border}`,
-              borderRadius: 7,
-              background: nc.btnBg,
-              color: nc.text,
-              fontFamily: 'inherit',
-              fontSize: fs(13),
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            {lang === 'id' ? 'EN' : 'ID'}
-          </button>
-        </div>
-
-        {/* User row */}
+        {/* Logo + app name */}
         <div
           style={{
+            padding: 20,
             display: 'flex',
             alignItems: 'center',
-            gap: 9,
-            padding: '8px 6px',
-            borderRadius: 9,
-            background: nc.btnBg,
-            marginBottom: 6,
+            gap: 12,
+            borderBottom: `1px solid ${nc.border}`,
           }}
         >
-          <Av ini={ini} size={30} bg={nc.avBg} fgColor={nc.avFg} />
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div
-              style={{
-                fontSize: fs(13),
-                fontWeight: 600,
-                color: nc.text,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                maxWidth: 120,
-              }}
-            >
-              {fullName}
-            </div>
+          <div
+            style={{
+              width: 64,
+              height: 64,
+              padding: 6,
+              borderRadius: 16,
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+              background: '#fff',
+              boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
+            }}
+          >
+            <BrandImg variant="logo" alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+            <div style={{ fontSize: fs(16), fontWeight: 700 }}>Kreativa ONE</div>
+            <div style={{ marginTop: 3, fontSize: fs(12), color: nc.text, opacity: 0.8 }}>Student Portal</div>
           </div>
         </div>
 
-        {/* Logout */}
-        <button
-          onClick={() => setLogoutOpen(true)}
-          style={{
-            width: '100%',
-            padding: '8px 12px',
-            border: `1px solid rgba(255,80,80,0.3)`,
-            borderRadius: 8,
-            background: 'rgba(255,80,80,0.08)',
-            color: '#FF6B6B',
-            fontFamily: 'inherit',
-            fontSize: fs(14),
-            fontWeight: 600,
-            cursor: 'pointer',
-            textAlign: 'center',
-          }}
-        >
-          {t.logout}
-        </button>
-      </div>
+        <ModuleSwitcher modules={modules} active={activeModule} nc={nc} />
+
+        {/* Menus of the active module */}
+        <nav style={{ flex: 1, minHeight: 0, padding: '0 12px 16px', overflowY: 'auto' }}>
+          <div
+            style={{
+              padding: '8px 12px',
+              fontSize: fs(10),
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              color: nc.muted,
+            }}
+          >
+            Menu
+          </div>
+          {activeModule.menus.map((m) => {
+            const active = m.href === activeHref;
+            return (
+              <NavRoute
+                key={m.href}
+                href={m.href}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  width: '100%',
+                  padding: '10px 12px',
+                  marginBottom: 2,
+                  borderRadius: 16,
+                  background: active ? '#fff' : 'transparent',
+                  color: active ? '#1e293b' : nc.text,
+                  boxShadow: active ? '0 4px 6px rgba(0,0,0,0.1)' : 'none',
+                  fontFamily: 'inherit',
+                  fontSize: fs(14),
+                  fontWeight: active ? 600 : 400,
+                  textAlign: 'left',
+                  transition: 'background .15s, color .15s',
+                }}
+              >
+                <m.Icon size={16} style={{ flexShrink: 0 }} />
+                {m.label}
+              </NavRoute>
+            );
+          })}
+        </nav>
+
+        {/* User footer */}
+        <div style={{ padding: 12, borderTop: `1px solid ${nc.border}` }}>
+          <div style={{ padding: 12, borderRadius: 16, background: 'rgba(0,0,0,0.2)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <Av ini={ini} size={32} bg={nc.avBg} fgColor={nc.avFg} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: fs(13), fontWeight: 600, ...ELLIPSIS }}>{fullName}</div>
+                <div style={{ fontSize: fs(11), color: nc.muted, ...ELLIPSIS }}>{session?.user?.email ?? ''}</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 6, margin: '10px 0 6px' }}>
+              <button type="button" onClick={() => setDark((d) => !d)} aria-label="Toggle theme" style={toggleStyle}>
+                {dark ? '☀️' : '🌙'}
+              </button>
+              <FontScaleBtn border={nc.border} bg={nc.btnBg} color={nc.text} size={fs(12)} />
+              <button
+                type="button"
+                onClick={() => setLang((l) => (l === 'id' ? 'en' : 'id'))}
+                aria-label="Toggle language"
+                style={toggleStyle}
+              >
+                {lang === 'id' ? 'EN' : 'ID'}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setLogoutOpen(true)}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                padding: '6px 0',
+                border: 'none',
+                borderRadius: 8,
+                background: 'transparent',
+                color: nc.text,
+                fontFamily: 'inherit',
+                fontSize: fs(12),
+                cursor: 'pointer',
+              }}
+            >
+              <LogOut size={13} />
+              {t.logout}
+            </button>
+          </div>
+        </div>
+      </aside>
 
       <ConfirmDialog
         open={logoutOpen}
@@ -324,13 +570,12 @@ export function Sidebar() {
         }}
         onConfirm={() => void handleConfirmLogout()}
       />
-    </aside>
+    </>
   );
 }
 
 export function TopNav() {
   const { C, t, fs } = useApp();
-  const { secondaryLogoUrl } = usePortalTheme();
   const pathname = usePathname();
   const { data: session } = useSession();
   const fullName = session?.user?.fullName || session?.user?.name || 'Student';
@@ -353,8 +598,7 @@ export function TopNav() {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center' }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={secondaryLogoUrl} alt="Kreativa" style={{ height: 32, width: 'auto', display: 'block' }} />
+        <BrandImg variant="logo-negative" alt="Kreativa" style={{ height: 32, width: 'auto', display: 'block' }} />
       </div>
       <nav style={{ display: 'flex', gap: 2 }}>
         {NAV_ITEMS.map((n) => {
@@ -398,7 +642,7 @@ export function MobileTopBar({
   onBack?: () => void;
 }) {
   const { t, dark, setDark, lang, setLang, fs, fontScale, setFontScale } = useApp();
-  const { secondaryColor, secondaryLogoUrl } = usePortalTheme();
+  const { secondaryColor } = usePortalTheme();
   const nc = navColors(secondaryColor);
   const pathname = usePathname();
   const { data: session } = useSession();
@@ -448,9 +692,8 @@ export function MobileTopBar({
           </button>
         ) : (
           <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={secondaryLogoUrl}
+            <BrandImg
+              variant="logo-negative"
               alt="Logo"
               style={{
                 width: 'auto',
