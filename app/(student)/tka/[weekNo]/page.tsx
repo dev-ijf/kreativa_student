@@ -2,6 +2,7 @@
 
 import React, { useState, use } from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp, type Dictionary } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCachedFetch } from '@/hooks/useCachedFetch';
@@ -56,6 +57,7 @@ function TryoutStatusBadge({ status, t }: { status: string; t: Dictionary }) {
 export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: string }> }) {
   const { weekNo } = use(params);
   const { C, t, fs } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>('goals');
@@ -107,7 +109,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
   if (!data) {
     return (
       <div style={{ padding: 32, color: C.textSub, textAlign: 'center', fontSize: fs(14) }}>
-        Minggu tidak ditemukan.
+        {tx.weekNotFound}
       </div>
     );
   }
@@ -129,10 +131,10 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
           padding: 0,
         }}
       >
-        ← {t.backBtn}
+        {t.backBtn}
       </button>
       <h1 style={{ fontSize: fs(18), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
-        Minggu {week.weekNo}: {week.title}
+        {tx.weekNo(week.weekNo)}: {week.title}
       </h1>
       {week.datesLabel && (
         <div style={{ fontSize: fs(12), color: C.textSub, marginBottom: 16 }}>{week.datesLabel}</div>
@@ -209,7 +211,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {activeTab === 'schedule' && (
         <div>
           {(!week.schedule || week.schedule.length === 0) ? (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>Belum ada jadwal.</div>
+            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noSchedule}</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {week.schedule.map((row, i) => {
@@ -246,7 +248,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {activeTab === 'lessons' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {lessons.length === 0 && (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>Belum ada materi.</div>
+            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noLessons}</div>
           )}
           {lessons.map((lesson) => (
             <div
@@ -262,7 +264,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                 {lesson.title}
                 {lesson.est_minutes && (
                   <span style={{ fontSize: fs(11), color: C.textSub, marginLeft: 8, fontWeight: 400 }}>
-                    ~{lesson.est_minutes} mnt
+                    ~{lesson.est_minutes} {tx.minutesShort}
                   </span>
                 )}
               </div>
@@ -279,10 +281,10 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {activeTab === 'examples' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontSize: fs(13), color: C.textSub }}>
-            Contoh dikerjakan bersama pendamping. Baca soalnya, coba dulu, lalu buka langkahnya.
+            {tx.examplesIntro}
           </div>
           {examples.length === 0 && (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>Belum ada contoh soal.</div>
+            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noExamples}</div>
           )}
           {examples.map((ex, idx) => {
             const isOpen = expandedExample === ex.id;
@@ -317,7 +319,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                       {idx + 1}
                     </span>
                     <span style={{ fontSize: fs(12), color: C.textSub, fontWeight: 600 }}>
-                      Contoh {idx + 1}
+                      {tx.exampleNo(idx + 1)}
                     </span>
                   </div>
                   <span dangerouslySetInnerHTML={{ __html: ex.stem_html }} style={{ fontSize: fs(15), color: C.text, fontWeight: 500 }} />
@@ -337,7 +339,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                     fontWeight: 600,
                   }}
                 >
-                  {isOpen ? '▼ Lihat langkah penyelesaian' : '▶ Lihat langkah penyelesaian'}
+                  {isOpen ? `▼ ${tx.hideSteps}` : `▶ ${tx.showSteps}`}
                 </button>
                 {isOpen && (
                   <div style={{ padding: '12px 16px', borderTop: `1px solid ${C.border}` }}>
@@ -363,7 +365,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                         color: '#059669',
                       }}
                     >
-                      Jawaban: {ex.final_answer}
+                      {tx.answer}: {ex.final_answer}
                     </div>
                   </div>
                 )}
@@ -377,7 +379,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {activeTab === 'practice' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {practiceSets.length === 0 && (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>Belum ada set latihan.</div>
+            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noPractice}</div>
           )}
           {practiceSets.map((ps) => {
             const done = !!ps.completedOn;
@@ -396,12 +398,12 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
               >
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: fs(14), fontWeight: 700, color: C.text }}>
-                    Hari {ps.dayNo}: {ps.name}
+                    {tx.dayNo(ps.dayNo)}: {ps.name}
                   </div>
                   <div style={{ fontSize: fs(11), color: C.textSub, marginTop: 2 }}>
-                    {ps.totalItems} soal
-                    {ps.targetMinutes ? ` · ~${ps.targetMinutes} mnt` : ''}
-                    {ps.attempts > 0 ? ` · ${ps.attempts}× dicoba` : ''}
+                    {tx.questionCount(ps.totalItems)}
+                    {ps.targetMinutes ? ` · ~${ps.targetMinutes} ${tx.minutesShort}` : ''}
+                    {ps.attempts > 0 ? ` · ${tx.attempted(ps.attempts)}` : ''}
                   </div>
                 </div>
                 {done && <StarDisplay stars={ps.bestStars} />}
@@ -431,7 +433,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       {activeTab === 'tryout' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {tryouts.length === 0 && (
-            <div style={{ color: C.textSub, fontSize: fs(13) }}>Belum ada jadwal Try Out minggu ini.</div>
+            <div style={{ color: C.textSub, fontSize: fs(13) }}>{tx.noTryouts}</div>
           )}
           {tryouts.map((to) => (
             <div
@@ -448,17 +450,17 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                 {to.stars !== null && <StarDisplay stars={to.stars} />}
               </div>
               <div style={{ fontSize: fs(13), color: C.textSub, marginBottom: 4 }}>
-                {to.totalItems} soal · {to.durationMin} menit
+                {tx.questionCount(to.totalItems)} · {to.durationMin} {tx.minutes}
               </div>
               <div style={{ fontSize: fs(11), color: C.textSub }}>
-                Buka: {new Date(to.opensAt).toLocaleString('id-ID')}
+                {tx.opens}: {new Date(to.opensAt).toLocaleString(tx.dateLocale)}
               </div>
               <div style={{ fontSize: fs(11), color: C.textSub, marginBottom: 12 }}>
-                Tutup: {new Date(to.closesAt).toLocaleString('id-ID')}
+                {tx.closes}: {new Date(to.closesAt).toLocaleString(tx.dateLocale)}
               </div>
               {to.scorePct !== null && (
                 <div style={{ fontSize: fs(13), color: '#059669', fontWeight: 700, marginBottom: 8 }}>
-                  Skor: {to.scorePct.toFixed(1)}%
+                  {tx.score}: {to.scorePct.toFixed(1)}%
                 </div>
               )}
               {to.status === 'open' && (
@@ -475,7 +477,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
                     cursor: 'pointer',
                   }}
                 >
-                  {to.attemptNo ? 'Lanjutkan / Ulangi' : 'Mulai Try Out'}
+                  {to.attemptNo ? tx.continueOrRetry : tx.startTryout}
                 </button>
               )}
             </div>

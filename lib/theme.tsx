@@ -37,7 +37,7 @@ const LANGS = {
     overallLbl: 'OVERALL', ovrLbl: 'OVR',
     skillOverview: 'Gambaran Skill', totalQAnswered: 'Soal Dijawab',
     gradeBand: 'Kelas', nis: 'NIS',
-    tka: 'TKA Prep', tkaMap: 'Peta Belajar', tkaWeek: 'Minggu', tkaGoals: 'Tujuan',
+    tka: 'TKA Master', tkaMap: 'Peta Belajar', tkaWeek: 'Minggu', tkaGoals: 'Tujuan',
     tkaLesson: 'Materi', tkaExample: 'Contoh Soal', tkaPractice: 'Latihan Harian',
     tkaTryout: 'Try Out', tkaXP: 'XP', tkaRankLabel: 'Peringkat',
     tkaStreak: 'Hari berturut-turut', tkaStars: 'Bintang',
@@ -52,6 +52,7 @@ const LANGS = {
     tkaTryoutClosed: 'Sudah Tutup', tkaTimeLeft: 'Sisa Waktu',
     tkaXpEarned: 'XP Diperoleh', tkaSessionDone: 'Sesi Selesai!',
     tkaWeakSkills: 'Skill yang perlu dilatih', tkaSchedule: 'Jadwal',
+    moduleLabel: 'Modul', switchModule: 'Ganti Modul', moduleGeneral: 'Umum',
     logout: 'Keluar',
     logoutConfirmTitle: 'Keluar dari akun?',
     logoutConfirmDesc: 'Kamu akan keluar dari sesi ini. Lanjutkan?',
@@ -106,7 +107,7 @@ const LANGS = {
     overallLbl: 'OVERALL', ovrLbl: 'OVR',
     skillOverview: 'Skill Overview', totalQAnswered: 'Questions Answered',
     gradeBand: 'Grade', nis: 'NIS',
-    tka: 'TKA Prep', tkaMap: 'Study Map', tkaWeek: 'Week', tkaGoals: 'Goals',
+    tka: 'TKA Master', tkaMap: 'Study Map', tkaWeek: 'Week', tkaGoals: 'Goals',
     tkaLesson: 'Material', tkaExample: 'Worked Example', tkaPractice: 'Daily Practice',
     tkaTryout: 'Try Out', tkaXP: 'XP', tkaRankLabel: 'Rank',
     tkaStreak: 'Day streak', tkaStars: 'Stars',
@@ -121,6 +122,7 @@ const LANGS = {
     tkaTryoutClosed: 'Closed', tkaTimeLeft: 'Time Left',
     tkaXpEarned: 'XP Earned', tkaSessionDone: 'Session Complete!',
     tkaWeakSkills: 'Skills to improve', tkaSchedule: 'Schedule',
+    moduleLabel: 'Module', switchModule: 'Switch Module', moduleGeneral: 'General',
     logout: 'Logout',
     logoutConfirmTitle: 'Log out?',
     logoutConfirmDesc: 'You will be signed out of this session. Continue?',
@@ -269,7 +271,7 @@ function rememberLangChoice(lang: LangType) {
 }
 
 const STORAGE_KEY_DARK_CHOSEN = 'kreativa.dark.chosen';
-const STORAGE_KEY_LANG = 'kreativa.lang';
+const LEGACY_KEY_LANG = 'kreativa.lang';
 const STORAGE_KEY_FONT = 'kreativa.fontScale';
 
 const FONT_SCALE_CYCLE: FontScale[] = ['normal', 'large', 'xlarge'];
@@ -285,10 +287,10 @@ export const FONT_SCALE_LABEL: Record<FontScale, string> = {
   xlarge: 'A++',
 };
 
-export function ThemeProvider({ children, primaryColor, secondaryColor }: { children: React.ReactNode; primaryColor?: string; secondaryColor?: string }) {
+export function ThemeProvider({ children, initialLang, primaryColor, secondaryColor }: { children: React.ReactNode; initialLang: LangType; primaryColor?: string; secondaryColor?: string }) {
   const [dark, setDarkState] = useState(true);
   const [darkChosen, setDarkChosen] = useState(false);
-  const [lang, setLangState] = useState<LangType>('id');
+  const [lang, setLangState] = useState<LangType>(initialLang);
   const [fontScale, setFontScale] = useState<FontScale>('normal');
 
   useEffect(() => {
@@ -297,8 +299,12 @@ export function ThemeProvider({ children, primaryColor, secondaryColor }: { chil
       if (d === '0') setDarkState(false);
       else if (d === '1') setDarkState(true);
       if (localStorage.getItem(STORAGE_KEY_DARK_CHOSEN) === '1') setDarkChosen(true);
-      const l = localStorage.getItem(STORAGE_KEY_LANG);
-      if (l === 'en' || l === 'id') setLangState(l);
+      // Older versions saved the language here, including the 'id' default, so only 'en' proves a choice.
+      if (!document.cookie.includes(`${LANG_COOKIE}=`) && localStorage.getItem(LEGACY_KEY_LANG) === 'en') {
+        setLangState('en');
+        rememberLangChoice('en');
+      }
+      localStorage.removeItem(LEGACY_KEY_LANG);
       const f = localStorage.getItem(STORAGE_KEY_FONT);
       if (f === 'normal' || f === 'large' || f === 'xlarge') setFontScale(f);
     } catch {
@@ -318,11 +324,7 @@ export function ThemeProvider({ children, primaryColor, secondaryColor }: { chil
   }, [dark]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_LANG, lang);
-    } catch {
-      // ignore
-    }
+    document.documentElement.lang = lang;
   }, [lang]);
 
   useEffect(() => {

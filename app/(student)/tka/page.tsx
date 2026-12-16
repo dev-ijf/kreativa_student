@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp, type ColorTokens } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCachedFetch } from '@/hooks/useCachedFetch';
@@ -55,6 +56,7 @@ function WeekCard({
   C: ColorTokens;
   fs: (n: number) => number;
 }) {
+  const tx = useStudentCopy();
   const isComplete = week.doneSets > 0 && week.doneSets >= week.totalSets;
   const hasStarted = week.doneSets > 0;
 
@@ -97,7 +99,7 @@ function WeekCard({
           }}
         />
         <span style={{ fontSize: fs(10), color: C.textSub, fontWeight: 600 }}>
-          Minggu {week.weekNo}
+          {tx.weekNo(week.weekNo)}
         </span>
         {week.tryoutOpen && (
           <span
@@ -125,7 +127,7 @@ function WeekCard({
       )}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ fontSize: fs(10), color: C.textSub }}>
-          {week.doneSets}/{week.totalSets} set
+          {week.doneSets}/{week.totalSets} {tx.sets}
         </span>
         <StarDisplay stars={week.bestStars} />
       </div>
@@ -162,6 +164,7 @@ function XPBar({ xp, C, fs }: { xp: number; C: ColorTokens; fs: (n: number) => n
 
 export default function TkaMapPage() {
   const { C, t, fs } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
 
@@ -214,10 +217,10 @@ export default function TkaMapPage() {
               {meData.programName ?? 'Misi 90: TKA Matematika'}
             </h1>
             <div style={{ fontSize: fs(13), color: C.textSub, marginTop: 6, lineHeight: 1.5 }}>
-              16 minggu, 16 level, satu misi: nilai 90%. Kerjakan 10 soal setiap hari, kumpulkan XP, dan taklukkan try out mingguan.
+              {tx.mapIntro}
             </div>
             <div style={{ fontSize: fs(12), color: C.textSub, marginTop: 4, fontWeight: 600 }}>
-              {t.tkaMap} · {completedWeeks}/{totalWeeks} minggu selesai
+              {t.tkaMap} · {tx.weeksDone(completedWeeks, totalWeeks)}
             </div>
           </div>
           <button
@@ -237,7 +240,7 @@ export default function TkaMapPage() {
               gap: 6,
             }}
           >
-            📋 Riwayat Tryout
+            📋 {tx.tryoutHistory}
           </button>
         </div>
       </div>
@@ -276,7 +279,7 @@ export default function TkaMapPage() {
           <span style={{ fontSize: fs(13), fontWeight: 700, color: C.text }}>
             {meData.streakCurrent ?? 0}
           </span>
-          <span style={{ fontSize: fs(10), color: C.textSub }}>hari</span>
+          <span style={{ fontSize: fs(10), color: C.textSub }}>{tx.days}</span>
         </div>
 
         {/* LB position */}
@@ -324,7 +327,7 @@ export default function TkaMapPage() {
           <div>
             <div style={{ fontSize: fs(14), fontWeight: 700 }}>{t.tkaDiagnostic}</div>
             <div style={{ fontSize: fs(11), opacity: 0.85 }}>
-              Ikuti tes awal untuk menemukan area yang perlu diperkuat
+              {tx.diagnosticDesc}
             </div>
           </div>
           <span style={{ marginLeft: 'auto', fontSize: fs(18) }}>→</span>
@@ -372,7 +375,7 @@ export default function TkaMapPage() {
               }}
             />
           </div>
-          {completedWeeks} dari {totalWeeks} minggu selesai
+          {tx.weeksDoneOf(completedWeeks, totalWeeks)}
         </div>
       )}
     </div>

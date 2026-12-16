@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Source_Sans_3 } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Providers } from '@/components/layout/Providers';
+import { resolveLang } from '@/lib/lang-server';
 import { getPortalTheme } from '@/lib/portal-theme-server';
 import 'katex/dist/katex.min.css';
 import './globals.css';
@@ -35,10 +36,10 @@ export default async function RootLayout({
 }>) {
   const headersList = await headers();
   const host = headersList.get('host') || headersList.get('x-forwarded-host') || 'localhost';
-  const portalTheme = await getPortalTheme(host);
+  const [portalTheme, lang] = await Promise.all([getPortalTheme(host), resolveLang(host)]);
 
   return (
-    <html lang="en" className={sourceSans.variable}>
+    <html lang={lang} className={sourceSans.variable}>
       <body
         style={{
           margin: 0,
@@ -49,7 +50,7 @@ export default async function RootLayout({
           MozOsxFontSmoothing: 'grayscale',
         }}
       >
-        <Providers portalTheme={portalTheme}>{children}</Providers>
+        <Providers portalTheme={portalTheme} initialLang={lang}>{children}</Providers>
       </body>
     </html>
   );

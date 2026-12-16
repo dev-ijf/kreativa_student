@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, use } from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
@@ -30,6 +31,7 @@ type LoadPhase = 'loading' | 'quiz' | 'done';
 export default function TkaPracticePage({ params }: { params: Promise<{ setId: string }> }) {
   const { setId } = use(params);
   const { C, t, fs } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
 
@@ -144,7 +146,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
           {t.tkaSessionDone}
         </h2>
         <div style={{ fontSize: fs(14), color: C.textSub, marginBottom: 24 }}>
-          {result.correctItems} / {result.totalItems} benar · {result.scorePct.toFixed(1)}%
+          {result.correctItems} / {result.totalItems} {tx.correctCount} · {result.scorePct.toFixed(1)}%
         </div>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
           <button
@@ -212,7 +214,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
           />
         </div>
         <div style={{ fontSize: fs(12), color: C.textSub, flexShrink: 0 }}>
-          {submittedCount}/{totalCount} dijawab
+          {submittedCount}/{totalCount} {tx.answered}
         </div>
       </div>
 
@@ -244,7 +246,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
             >
               {/* Question number */}
               <div style={{ fontSize: fs(12), color: C.textMuted, fontWeight: 600, marginBottom: 8 }}>
-                Soal {idx + 1}
+                {tx.questionNo(idx + 1)}
               </div>
 
               {/* Stem */}
@@ -395,7 +397,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                                   cursor: isSubmitted ? 'default' : 'pointer',
                                 }}
                               >
-                                {isVal ? 'B' : 'S'}
+                                {isVal ? tx.trueShort : tx.falseShort}
                               </button>
                             );
                           })}
@@ -433,7 +435,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                       : null;
                     return (
                       <div style={{ fontSize: fs(13), color: C.text, marginBottom: 6 }}>
-                        Jawaban benar: <strong>{displayKey}</strong>
+                        {tx.correctAnswer}: <strong>{displayKey}</strong>
                         {correctOpt?.textHtml && (
                           <span>. <span dangerouslySetInnerHTML={{ __html: correctOpt.textHtml }} /></span>
                         )}
@@ -446,7 +448,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                         onClick={() => setShowSteps((s) => ({ ...s, [item.id]: !s[item.id] }))}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', fontSize: fs(12), fontWeight: 600, padding: 0 }}
                       >
-                        {showSteps[item.id] ? '▲ Sembunyikan pembahasan' : '▼ Lihat pembahasan'}
+                        {showSteps[item.id] ? `▲ ${tx.hideSolution}` : `▼ ${tx.showSolution}`}
                       </button>
                       {showSteps[item.id] && (
                         <div style={{ marginTop: 10 }}>
@@ -484,7 +486,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                     cursor: (ans === undefined || ans === null) ? 'default' : 'pointer',
                   }}
                 >
-                  {isSubmittingThis ? '...' : 'Periksa'}
+                  {isSubmittingThis ? '...' : tx.check}
                 </button>
               )}
             </div>
@@ -510,7 +512,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
             transition: 'background 0.2s',
           }}
         >
-          {ending ? 'Memproses...' : allSubmitted ? 'Selesai & Lihat Hasil' : `Jawab semua soal dulu (${submittedCount}/${totalCount})`}
+          {ending ? tx.processing : allSubmitted ? tx.finishAndView : tx.answerAllFirst(submittedCount, totalCount)}
         </button>
       </div>
     </div>

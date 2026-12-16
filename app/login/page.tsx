@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import katex from 'katex';
-import { LANG_COOKIE } from '@/lib/lang-cookie';
+import { isTalentaHost, resolveLang } from '@/lib/lang-server';
 import { getLocalTenant, getPortalTheme } from '@/lib/portal-theme-server';
 import { BACKDROP_CONTENT } from './backdrop-content';
 import { LOGIN_COPY, type LoginLocale } from './copy';
@@ -34,11 +34,8 @@ export default async function LoginPage() {
     headersList.get('host') || headersList.get('x-forwarded-host') || 'localhost';
   const theme = await getPortalTheme(host);
   const localTenant = await getLocalTenant(host);
-  const isTalenta = localTenant ? localTenant === 'talenta' : host.toLowerCase().includes('talentajuara');
-  // Default language follows the school (Talenta: Indonesian, Kreativa: English) until the user picks one
-  const chosenLang = (await cookies()).get(LANG_COOKIE)?.value;
-  const locale: LoginLocale =
-    chosenLang === 'id' || chosenLang === 'en' ? chosenLang : isTalenta ? 'id' : 'en';
+  const isTalenta = await isTalentaHost(host);
+  const locale: LoginLocale = await resolveLang(host);
   const t = LOGIN_COPY[locale];
 
   // Formulas and terms interleaved (two formulas, then a term) for the floating backdrop

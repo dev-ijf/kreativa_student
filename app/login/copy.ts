@@ -27,7 +27,7 @@ export interface LoginCopy {
 export const LOGIN_COPY: Record<LoginLocale, LoginCopy> = {
   en: {
     title: 'Welcome to the Student Portal',
-    subtitle: 'Access lessons, adaptive learning, LMS, and TKA Prep.',
+    subtitle: 'Access lessons, adaptive learning, LMS, and TKA Master.',
     google: 'Sign in with Google SSO',
     googleHint: 'Sign in automatically with a student or parent account',
     useCredentials: 'Sign in with username & password',
@@ -48,7 +48,7 @@ export const LOGIN_COPY: Record<LoginLocale, LoginCopy> = {
   },
   id: {
     title: 'Selamat Datang di Portal Siswa',
-    subtitle: 'Akses pelajaran, adaptive learning, LMS, dan TKA Prep.',
+    subtitle: 'Akses pelajaran, adaptive learning, LMS, dan TKA Master.',
     google: 'Masuk dengan SSO Google',
     googleHint: 'Masuk otomatis dengan akun siswa atau orang tua',
     useCredentials: 'Masuk dengan username & password',

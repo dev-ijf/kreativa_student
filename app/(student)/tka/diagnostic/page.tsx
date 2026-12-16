@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
@@ -18,6 +19,7 @@ type Phase = 'loading' | 'quiz' | 'done';
 
 export default function TkaDiagnosticPage() {
   const { C, t, fs } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
 
@@ -104,10 +106,10 @@ export default function TkaDiagnosticPage() {
       <div style={{ padding: 32, maxWidth: 480, margin: '0 auto', textAlign: 'center' }}>
         <div style={{ fontSize: 48, marginBottom: 16 }}>🧪</div>
         <h2 style={{ fontSize: fs(20), fontWeight: 800, color: C.text, marginBottom: 8 }}>
-          Diagnostik Selesai!
+          {tx.diagnosticDone}
         </h2>
         <div style={{ fontSize: fs(14), color: C.textSub, marginBottom: 20 }}>
-          {result.correctItems}/{result.totalItems} benar · {result.scorePct.toFixed(1)}%
+          {result.correctItems}/{result.totalItems} {tx.correctCount} · {result.scorePct.toFixed(1)}%
         </div>
         {result.weakestGroups.length > 0 && (
           <div
@@ -143,7 +145,7 @@ export default function TkaDiagnosticPage() {
             cursor: 'pointer',
           }}
         >
-          Kembali ke Peta
+          {tx.backToMap}
         </button>
       </div>
     );
@@ -159,7 +161,7 @@ export default function TkaDiagnosticPage() {
           {t.tkaDiagnostic}
         </h1>
         <div style={{ fontSize: fs(12), color: C.textSub }}>
-          Soal {currentIdx + 1} dari {items.length} · {answeredCount} dijawab
+          {tx.questionOf(currentIdx + 1, items.length)} · {answeredCount} {tx.answered}
         </div>
       </div>
 
@@ -265,7 +267,7 @@ export default function TkaDiagnosticPage() {
             cursor: currentIdx === 0 ? 'default' : 'pointer',
           }}
         >
-          ← Sebelumnya
+          ← {tx.previous}
         </button>
         {currentIdx < items.length - 1 ? (
           <button
@@ -282,7 +284,7 @@ export default function TkaDiagnosticPage() {
               cursor: 'pointer',
             }}
           >
-            Berikutnya →
+            {tx.next} →
           </button>
         ) : (
           <button
@@ -300,7 +302,7 @@ export default function TkaDiagnosticPage() {
               cursor: 'pointer',
             }}
           >
-            {submitting ? '...' : 'Selesai & Kirim'}
+            {submitting ? '...' : tx.finishAndSubmit}
           </button>
         )}
       </div>
@@ -322,7 +324,7 @@ export default function TkaDiagnosticPage() {
             cursor: 'pointer',
           }}
         >
-          Semua Dijawab — Kirim Sekarang
+          {tx.allAnsweredSubmit}
         </button>
       )}
     </div>

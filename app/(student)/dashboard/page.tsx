@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useSession } from 'next-auth/react';
@@ -92,6 +93,7 @@ function SkillGroupCard({
   C: ReturnType<typeof useApp>['C'];
   fs: ReturnType<typeof useApp>['fs'];
 }) {
+  const tx = useStudentCopy();
   const kuasaiPct = group.totalSkills > 0 ? Math.round((group.kuasai / group.totalSkills) * 100) : 0;
   const color =
     kuasaiPct >= 70 ? '#10b981' : kuasaiPct >= 40 ? '#f59e0b' : '#6366f1';
@@ -119,7 +121,7 @@ function SkillGroupCard({
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span style={{ fontSize: fs(12), color: C.textSub }}>
-          {group.kuasai}/{group.totalSkills} kuasai
+          {group.kuasai}/{group.totalSkills} {tx.mastered}
         </span>
         <span style={{ fontSize: fs(13), fontWeight: 800, color }}>
           {kuasaiPct}%
@@ -131,6 +133,7 @@ function SkillGroupCard({
 
 export default function DashboardPage() {
   const { C, t, fs, dark } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const { data: authSession } = useSession();
   const router = useRouter();
@@ -141,7 +144,7 @@ export default function DashboardPage() {
   const heroMid = darkenHex(primaryColor, 0.38);
   const heroAccent = hexToRgba(primaryColor, 0.12);
 
-  const fullName = authSession?.user?.fullName || authSession?.user?.name || 'Siswa';
+  const fullName = authSession?.user?.fullName || authSession?.user?.name || tx.student;
   const ini = initials(fullName);
 
   const { data: meData } = useCachedFetch<TkaMeData>('/api/tka/me');
@@ -275,8 +278,8 @@ export default function DashboardPage() {
         {/* Not enrolled banner */}
         {meData && !meData.enrolled && (
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '20px 24px', textAlign: 'center' }}>
-            <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, marginBottom: 6 }}>Belum terdaftar</div>
-            <div style={{ fontSize: fs(14), color: C.textMuted }}>Hubungi admin untuk mendaftar ke program TKA.</div>
+            <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, marginBottom: 6 }}>{tx.notEnrolledTitle}</div>
+            <div style={{ fontSize: fs(14), color: C.textMuted }}>{tx.notEnrolledDesc}</div>
           </div>
         )}
 
@@ -298,7 +301,7 @@ export default function DashboardPage() {
             }}
           >
             <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, marginBottom: 4 }}>
-              Progress Program
+              {tx.programProgress}
             </div>
             <div style={{ fontSize: fs(13), color: C.textMuted, marginBottom: 14 }}>
               {meData?.programName ?? 'TKA'}
@@ -309,7 +312,7 @@ export default function DashboardPage() {
                 <span style={{ fontSize: bp.isMobile ? 32 : 40, fontWeight: 900, color: C.brand, lineHeight: 1 }}>
                   {completedWeeks}
                 </span>
-                <span style={{ fontSize: fs(16), color: C.textMuted, marginLeft: 4 }}>/ {totalWeeks} minggu</span>
+                <span style={{ fontSize: fs(16), color: C.textMuted, marginLeft: 4 }}>/ {totalWeeks} {tx.weeks}</span>
               </div>
               <span style={{ fontSize: fs(14), fontWeight: 700, color: C.brand }}>{progressPct}%</span>
             </div>
@@ -332,12 +335,12 @@ export default function DashboardPage() {
                 onClick={() => router.push(`/tka/${nextWeek.weekNo}`)}
                 style={{ background: C.brand }}
               >
-                Lanjut ke Minggu {nextWeek.weekNo}: {nextWeek.title} →
+                {tx.continueToWeek(nextWeek.weekNo, nextWeek.title)} →
               </Btn>
             )}
             {!nextWeek && completedWeeks > 0 && (
               <div style={{ textAlign: 'center', fontSize: fs(14), color: '#10b981', fontWeight: 700 }}>
-                🎉 Semua minggu selesai!
+                🎉 {tx.allWeeksDone}
               </div>
             )}
           </div>
@@ -352,9 +355,9 @@ export default function DashboardPage() {
               }}
             >
               {[
-                { label: 'Skill dikuasai', value: `${kuasaiTotal}/${totalSkills}`, color: '#10b981' },
-                { label: 'Rata-rata akurasi', value: avgAccuracy !== null ? `${Math.round(avgAccuracy * 100)}%` : '–', color: '#6366f1' },
-                { label: 'Streak', value: `${meData?.streakCurrent ?? 0}×`, color: '#f59e0b' },
+                { label: tx.skillsMastered, value: `${kuasaiTotal}/${totalSkills}`, color: '#10b981' },
+                { label: tx.avgAccuracy, value: avgAccuracy !== null ? `${Math.round(avgAccuracy * 100)}%` : '–', color: '#6366f1' },
+                { label: tx.streak, value: `${meData?.streakCurrent ?? 0}×`, color: '#f59e0b' },
               ].map(({ label, value, color }) => (
                 <div
                   key={label}
@@ -396,8 +399,8 @@ export default function DashboardPage() {
             >
               <span style={{ fontSize: 24 }}>🎯</span>
               <div>
-                <div style={{ fontSize: fs(14), fontWeight: 700 }}>Lihat Peta Program</div>
-                <div style={{ fontSize: fs(11), opacity: 0.8 }}>16 minggu · set latihan & tryout mingguan</div>
+                <div style={{ fontSize: fs(14), fontWeight: 700 }}>{tx.viewProgramMap}</div>
+                <div style={{ fontSize: fs(11), opacity: 0.8 }}>{tx.programMapDesc}</div>
               </div>
               <span style={{ marginLeft: 'auto', fontSize: fs(18) }}>→</span>
             </button>
@@ -424,7 +427,7 @@ export default function DashboardPage() {
               }}
             >
               <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, marginBottom: 14 }}>
-                Penguasaan Materi
+                {tx.topicMastery}
               </div>
               <div
                 style={{
@@ -450,7 +453,7 @@ export default function DashboardPage() {
             }}
           >
             <div style={{ fontSize: fs(16), fontWeight: 700, color: dark ? '#fff' : C.text, marginBottom: 14 }}>
-              🏆 Leaderboard
+              🏆 {tx.leaderboard}
             </div>
             {top3.map((r, i) => (
               <div
@@ -504,14 +507,14 @@ export default function DashboardPage() {
                 </span>
                 <Av ini={ini} size={22} bg={C.brand} />
                 <span style={{ flex: 1, fontSize: fs(13), color: dark ? 'rgba(255,255,255,.55)' : C.textSub }}>
-                  Kamu
+                  {tx.you}
                 </span>
                 <span style={{ fontSize: fs(13), fontWeight: 800, color: C.brand }}>{meEntry.xp} XP</span>
               </div>
             )}
             {top3.length === 0 && (
               <div style={{ color: C.textMuted, fontSize: fs(14), textAlign: 'center', padding: 12 }}>
-                Belum ada data leaderboard
+                {tx.noLeaderboard}
               </div>
             )}
           </div>

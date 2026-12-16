@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, use, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
@@ -22,7 +23,8 @@ interface ReviewItem {
 function formatAnswer(
   raw: unknown,
   itemType: string,
-  options: { key: string; textHtml: string }[]
+  options: { key: string; textHtml: string }[],
+  tx: ReturnType<typeof useStudentCopy>
 ): string {
   if (raw === null || raw === undefined) return '-';
 
@@ -57,7 +59,7 @@ function formatAnswer(
     const keys = Object.keys(obj);
     if (keys.length > 0 && (obj[keys[0]] === true || obj[keys[0]] === false)) {
       if (itemType === 'tf_multi') {
-        return keys.map((k) => `${k}: ${obj[k] ? 'Benar' : 'Salah'}`).join(' · ');
+        return keys.map((k) => `${k}: ${obj[k] ? tx.trueLabel : tx.falseLabel}`).join(' · ');
       }
     }
 
@@ -74,6 +76,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('session');
   const { C, t, fs } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
 
   const [loading, setLoading] = useState(true);
@@ -93,7 +96,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
       try {
         const res = await fetch(`/api/tka/tryouts/${sessionId}/review`);
         if (!res.ok) {
-          alert('Pembahasan belum tersedia.');
+          alert(tx.reviewUnavailable);
           router.back();
           return;
         }
@@ -148,7 +151,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
         onClick={() => router.push('/tka')}
         style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(13), marginBottom: 20 }}
       >
-        ← Kembali ke Peta
+        ← {tx.backToMap}
       </button>
 
       {/* Score summary card */}
@@ -166,7 +169,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
         }}
       >
         <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ fontSize: fs(13), opacity: 0.8, marginBottom: 4 }}>Skor Akhir</div>
+          <div style={{ fontSize: fs(13), opacity: 0.8, marginBottom: 4 }}>{tx.finalScore}</div>
           <div style={{ fontSize: fs(36), fontWeight: 900, lineHeight: 1 }}>
             {scorePct.toFixed(1)}
             <span style={{ fontSize: fs(16), fontWeight: 500, opacity: 0.8 }}>%</span>
@@ -181,19 +184,19 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
             <div style={{ fontSize: fs(28), fontWeight: 900, color: '#6ee7b7' }}>
               {data.correctItems}
             </div>
-            <div style={{ fontSize: fs(11), opacity: 0.8 }}>Benar</div>
+            <div style={{ fontSize: fs(11), opacity: 0.8 }}>{tx.correct}</div>
           </div>
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: fs(28), fontWeight: 900, color: '#fca5a5' }}>
               {wrongCount}
             </div>
-            <div style={{ fontSize: fs(11), opacity: 0.8 }}>Salah</div>
+            <div style={{ fontSize: fs(11), opacity: 0.8 }}>{tx.wrong}</div>
           </div>
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: fs(28), fontWeight: 900 }}>
               {data.totalItems}
             </div>
-            <div style={{ fontSize: fs(11), opacity: 0.8 }}>Total</div>
+            <div style={{ fontSize: fs(11), opacity: 0.8 }}>{tx.total}</div>
           </div>
         </div>
 
@@ -215,17 +218,17 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
 
       {/* Filter tabs */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-        <FilterBtn val="all"     label={`Semua (${data.totalItems})`} />
-        <FilterBtn val="correct" label={`Benar (${data.correctItems})`} />
-        <FilterBtn val="wrong"   label={`Salah (${wrongCount})`} />
+        <FilterBtn val="all"     label={`${tx.all} (${data.totalItems})`} />
+        <FilterBtn val="correct" label={`${tx.correct} (${data.correctItems})`} />
+        <FilterBtn val="wrong"   label={`${tx.wrong} (${wrongCount})`} />
       </div>
 
       {/* Items */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {filteredItems.map((item, idx) => {
           const isExpanded   = expandedItem === item.itemId;
-          const correctLabel = formatAnswer(item.correctAnswer, item.itemType, item.options);
-          const studentLabel = formatAnswer(item.studentAnswer, item.itemType, item.options);
+          const correctLabel = formatAnswer(item.correctAnswer, item.itemType, item.options, tx);
+          const studentLabel = formatAnswer(item.studentAnswer, item.itemType, item.options, tx);
           const isTf         = item.itemType === 'tf_multi';
 
           return (
@@ -248,7 +251,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                       color: item.isCorrect === true ? '#059669' : item.isCorrect === false ? '#dc2626' : C.textSub,
                     }}
                   >
-                    {item.isCorrect === true ? '✓' : item.isCorrect === false ? '✗' : '–'} Soal {item.sortOrder + 1}
+                    {item.isCorrect === true ? '✓' : item.isCorrect === false ? '✗' : '–'} {tx.questionNo(item.sortOrder + 1)}
                   </span>
                   {item.points !== null && (
                     <span
@@ -261,7 +264,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                         fontWeight: 700,
                       }}
                     >
-                      {item.points.toFixed(0)} poin
+                      {item.points.toFixed(0)} {t.pts}
                     </span>
                   )}
                   <span style={{ fontSize: fs(11), color: C.textSub, marginLeft: 'auto' }}>
@@ -382,12 +385,12 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
                             {studentVal !== undefined && (
                               <span style={{ fontSize: fs(12), color: isRowCorrect ? '#059669' : '#dc2626', fontWeight: 700 }}>
-                                Jawaban: {studentVal ? 'Benar' : 'Salah'}
+                                {tx.answer}: {studentVal ? tx.trueLabel : tx.falseLabel}
                               </span>
                             )}
                             {!isRowCorrect && correctVal !== undefined && (
                               <span style={{ fontSize: fs(11), color: '#059669', fontWeight: 600 }}>
-                                (harusnya: {correctVal ? 'Benar' : 'Salah'})
+                                ({tx.shouldBe}: {correctVal ? tx.trueLabel : tx.falseLabel})
                               </span>
                             )}
                           </div>
@@ -401,14 +404,14 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                 {item.options.length === 0 && (
                   <div style={{ fontSize: fs(12), display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div>
-                      <span style={{ color: C.textSub }}>Jawabanmu: </span>
+                      <span style={{ color: C.textSub }}>{tx.yourAnswer}: </span>
                       <span style={{ color: item.isCorrect ? '#059669' : '#dc2626', fontWeight: 700 }}>
                         {studentLabel}
                       </span>
                     </div>
                     {!item.isCorrect && (
                       <div>
-                        <span style={{ color: C.textSub }}>Jawaban benar: </span>
+                        <span style={{ color: C.textSub }}>{tx.correctAnswer}: </span>
                         <span style={{ color: '#059669', fontWeight: 700 }}>{correctLabel}</span>
                       </div>
                     )}
@@ -437,13 +440,13 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                       gap: 6,
                     }}
                   >
-                    {isExpanded ? '▲' : '▼'} Lihat pembahasan
+                    {isExpanded ? `▲ ${tx.hideSolution}` : `▼ ${tx.showSolution}`}
                   </button>
                   {isExpanded && (
                     <div style={{ padding: '14px 18px', borderTop: `1px solid ${C.border}`, background: C.surface }}>
                       {item.steps.map((s, si) => {
-                        const stepObj = typeof s === 'string' ? { step: `Langkah ${si + 1}`, html: s } : s;
-                        const title = stepObj.step || `Langkah ${si + 1}`;
+                        const stepObj = typeof s === 'string' ? { step: tx.stepNo(si + 1), html: s } : s;
+                        const title = stepObj.step || tx.stepNo(si + 1);
                         const html  = stepObj.html || (stepObj as { content?: string }).content || '';
                         return (
                           <div key={si} style={{ marginBottom: 12 }}>

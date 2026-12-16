@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
@@ -21,8 +22,8 @@ interface TryoutSession {
   durationSec: number | null;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('id-ID', {
+function formatDate(iso: string, locale: string): string {
+  return new Date(iso).toLocaleDateString(locale, {
     day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
@@ -46,6 +47,7 @@ function Stars({ count }: { count: number | null }) {
 
 export default function TryoutHistoryPage() {
   const { C, fs } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
 
@@ -104,14 +106,14 @@ export default function TryoutHistoryPage() {
         onClick={() => router.push('/tka')}
         style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(13), marginBottom: 20 }}
       >
-        ← Kembali ke Peta
+        ← {tx.backToMap}
       </button>
 
       <h1 style={{ fontSize: fs(20), fontWeight: 900, color: C.text, marginBottom: 4 }}>
-        Riwayat Tryout
+        {tx.tryoutHistory}
       </h1>
       <p style={{ fontSize: fs(13), color: C.textSub, marginBottom: 20 }}>
-        Semua sesi tryout yang pernah kamu kerjakan
+        {tx.historyDesc}
       </p>
 
       {/* Summary stats */}
@@ -125,10 +127,10 @@ export default function TryoutHistoryPage() {
           }}
         >
           {[
-            { label: 'Total Sesi',    value: sessions.length,            color: C.text   },
-            { label: 'Selesai',       value: submittedCount,             color: '#059669' },
-            { label: 'Belum Selesai', value: inProgressCount,            color: '#d97706' },
-            { label: 'Rata-rata',     value: avgScore !== null ? `${avgScore.toFixed(1)}%` : '-', color: '#6366f1' },
+            { label: tx.totalSessions,    value: sessions.length,            color: C.text   },
+            { label: tx.finished,       value: submittedCount,             color: '#059669' },
+            { label: tx.unfinished, value: inProgressCount,            color: '#d97706' },
+            { label: tx.average,     value: avgScore !== null ? `${avgScore.toFixed(1)}%` : '-', color: '#6366f1' },
           ].map(({ label, value, color }) => (
             <div
               key={label}
@@ -149,14 +151,14 @@ export default function TryoutHistoryPage() {
 
       {/* Filter */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-        <FilterBtn val="all"         label={`Semua (${sessions.length})`} />
-        <FilterBtn val="submitted"   label={`Selesai (${submittedCount})`} />
-        <FilterBtn val="in_progress" label={`Belum (${inProgressCount})`} />
+        <FilterBtn val="all"         label={`${tx.all} (${sessions.length})`} />
+        <FilterBtn val="submitted"   label={`${tx.finished} (${submittedCount})`} />
+        <FilterBtn val="in_progress" label={`${tx.unfinished} (${inProgressCount})`} />
       </div>
 
       {/* List */}
       {loading ? (
-        <div style={{ padding: 32, textAlign: 'center', color: C.textSub }}>Memuat...</div>
+        <div style={{ padding: 32, textAlign: 'center', color: C.textSub }}>{tx.loading}</div>
       ) : filtered.length === 0 ? (
         <div
           style={{
@@ -169,8 +171,8 @@ export default function TryoutHistoryPage() {
           }}
         >
           <div style={{ fontSize: 48, marginBottom: 12 }}>📋</div>
-          <div style={{ fontSize: fs(14), fontWeight: 600 }}>Belum ada sesi tryout</div>
-          <div style={{ fontSize: fs(12), marginTop: 4 }}>Kerjakan tryout dari peta TKA untuk mulai.</div>
+          <div style={{ fontSize: fs(14), fontWeight: 600 }}>{tx.noSessions}</div>
+          <div style={{ fontSize: fs(12), marginTop: 4 }}>{tx.noSessionsDesc}</div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -229,9 +231,9 @@ export default function TryoutHistoryPage() {
                     {s.blueprintName}
                   </div>
                   <div style={{ fontSize: fs(11), color: C.textSub, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <span>{formatDate(s.startedAt)}</span>
+                    <span>{formatDate(s.startedAt, tx.dateLocale)}</span>
                     {isDone && s.correctItems !== null && (
-                      <span>· {s.correctItems}/{s.totalItems} benar</span>
+                      <span>· {s.correctItems}/{s.totalItems} {tx.correctCount}</span>
                     )}
                     {isDone && <span>· <Stars count={s.stars} /></span>}
                     {s.durationSec && isDone && <span>· {formatDuration(s.durationSec)}</span>}
@@ -246,7 +248,7 @@ export default function TryoutHistoryPage() {
                           fontWeight: 700,
                         }}
                       >
-                        Official
+                        {tx.official}
                       </span>
                     )}
                   </div>
@@ -268,7 +270,7 @@ export default function TryoutHistoryPage() {
                         cursor: 'pointer',
                       }}
                     >
-                      Lihat Pembahasan
+                      {tx.viewReview}
                     </button>
                   ) : (
                     <button
@@ -284,7 +286,7 @@ export default function TryoutHistoryPage() {
                         cursor: 'pointer',
                       }}
                     >
-                      Lanjutkan
+                      {tx.resume}
                     </button>
                   )}
                 </div>

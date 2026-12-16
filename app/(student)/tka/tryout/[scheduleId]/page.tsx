@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
@@ -16,6 +17,7 @@ interface ClientItem {
 export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId: string }> }) {
   const { scheduleId } = use(params);
   const { C, t, fs } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
 
@@ -181,9 +183,9 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
         {/* Stats row */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 24 }}>
           {[
-            { label: 'Benar', value: result.correctItems, color: '#059669', bg: '#ecfdf5', border: '#6ee7b7' },
-            { label: 'Salah', value: wrongCount,          color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' },
-            { label: 'Total', value: result.totalItems,   color: C.text,   bg: C.surface2, border: C.border },
+            { label: tx.correct, value: result.correctItems, color: '#059669', bg: '#ecfdf5', border: '#6ee7b7' },
+            { label: tx.wrong, value: wrongCount,          color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' },
+            { label: tx.total, value: result.totalItems,   color: C.text,   bg: C.surface2, border: C.border },
           ].map(({ label, value, color, bg, border }) => (
             <div
               key={label}
@@ -217,7 +219,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
               cursor: 'pointer',
             }}
           >
-            Kembali
+            {tx.back}
           </button>
           <button
             onClick={() => router.push(`/tka/tryout/${scheduleId}/review?session=${result.sessionId}`)}
@@ -256,7 +258,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
           }}
         >
           <div style={{ fontSize: fs(11), fontWeight: 700, color: C.textSub, marginBottom: 10 }}>
-            Soal ({answeredCount}/{items.length})
+            {tx.questions} ({answeredCount}/{items.length})
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
             {items.map((it, idx) => {
@@ -344,7 +346,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
 
           {!bp.isMobile && (
             <div style={{ flex: 1, fontSize: fs(12), color: C.textSub }}>
-              {answeredCount}/{items.length} dijawab · {saved ? '✓ Tersimpan' : 'Menyimpan...'}
+              {answeredCount}/{items.length} {tx.answered} · {saved ? `✓ ${tx.saved}` : tx.saving}
             </div>
           )}
 
@@ -381,7 +383,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                 }}
               >
                 <div style={{ fontSize: fs(11), fontWeight: 700, color: C.textSub, marginBottom: 8 }}>
-                  Soal {idx + 1}
+                  {tx.questionNo(idx + 1)}
                 </div>
 
                 <span
@@ -477,7 +479,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                                     cursor: 'pointer',
                                   }}
                                 >
-                                  {isVal ? 'Benar' : 'Salah'}
+                                  {isVal ? tx.trueLabel : tx.falseLabel}
                                 </button>
                               );
                             })}
@@ -546,10 +548,10 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ fontSize: fs(18), fontWeight: 800, color: C.text, marginBottom: 10 }}>
-              Kirim Jawaban?
+              {tx.submitTitle}
             </div>
             <div style={{ fontSize: fs(13), color: C.textSub, marginBottom: 20 }}>
-              {answeredCount} dari {items.length} soal dijawab. Pastikan sudah memeriksa semua jawaban.
+              {tx.submitDesc(answeredCount, items.length)}
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button
@@ -569,7 +571,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                   borderRadius: 10, padding: '10px', fontSize: fs(13), fontWeight: 700, cursor: 'pointer',
                 }}
               >
-                {submitting ? '...' : 'Ya, Kirim'}
+                {submitting ? '...' : tx.submitYes}
               </button>
             </div>
           </div>
