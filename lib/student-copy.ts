@@ -42,7 +42,7 @@ const id = {
   pointsToGo: (n: number) => `Kurang ${n}% lagi`,
   noScoreYet: 'Nilaimu muncul setelah try out pertama',
   targetReached: 'Target tercapai!',
-  scoreTrend: 'Perkembangan nilai', trendEmpty: 'Grafik muncul setelah 2 try out',
+  scoreTrend: 'Perkembangan nilai', scoreLine: 'Nilai', trendLine: 'Tren', trendEmpty: 'Grafik muncul setelah 2 try out',
   sets: 'set', days: 'hari',
   diagnosticDesc: 'Ikuti tes awal untuk menemukan area yang perlu diperkuat',
 
@@ -117,7 +117,7 @@ const en: typeof id = {
   pointsToGo: n => `${n}% to go`,
   noScoreYet: 'Your score appears after your first try out',
   targetReached: 'Target reached!',
-  scoreTrend: 'Score progress', trendEmpty: 'The chart appears after 2 try outs',
+  scoreTrend: 'Score progress', scoreLine: 'Score', trendLine: 'Trend', trendEmpty: 'The chart appears after 2 try outs',
   sets: 'sets', days: 'days',
   diagnosticDesc: 'Take an initial test to find the areas you need to strengthen',
 
