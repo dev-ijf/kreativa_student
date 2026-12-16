@@ -20,9 +20,9 @@ const DEFAULTS: PortalTheme = {
   primaryColor: '#ffffff',
   secondaryColor: '#5001b2',
   faviconUrl: 'https://wd3lgpnenu4vqgjs.public.blob.vercel-storage.com/portal-themes/favicon/1777264011805-1775014358706-ChatGPT_Image_Mar_13__2026__10_17_41_AM-removebg-preview_copy__1_.png',
-  portalTitle: 'Kreativa Adaptive Learning',
+  portalTitle: 'Kreativa Student Portal',
   loginBgUrl: 'https://wd3lgpnenu4vqgjs.public.blob.vercel-storage.com/portal-themes/login-bg/1784110858350-KGS-066__1___1_.jpg',
-  welcomeText: 'Welcome to Adaptive Learning Portal',
+  welcomeText: 'Welcome to Student Portal',
   loaded: true,
 };
 

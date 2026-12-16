@@ -9,14 +9,14 @@ import { TKA_SESSION_KEY, TKA_LB_KEY } from '@/lib/tka/redis-keys';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> }
+  { params }: { params: Promise<{ scheduleId: string }> }
 ) {
   const session = await getAppSession(req);
   if (!session?.user?.studentId) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const studentId = session.user.studentId;
-  const { sessionId } = await params;
+  const { scheduleId: sessionId } = await params;
 
   const raw = await redis.get<string>(TKA_SESSION_KEY(sessionId));
   if (!raw) return NextResponse.json({ error: 'Session expired' }, { status: 404 });

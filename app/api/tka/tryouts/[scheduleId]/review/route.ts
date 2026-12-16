@@ -4,14 +4,14 @@ import { query } from '@/lib/db';
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> }
+  { params }: { params: Promise<{ scheduleId: string }> }
 ) {
   const session = await getAppSession(req);
   if (!session?.user?.studentId) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const studentId = session.user.studentId;
-  const { sessionId } = await params;
+  const { scheduleId: sessionId } = await params;
 
   // Verify session belongs to this student and is submitted
   const sessRows = await query<{
@@ -68,12 +68,24 @@ export async function GET(
       sortOrder: r.sort_order,
       itemType: r.item_type,
       stemHtml: r.stem_html,
-      options: Array.isArray(r.options_json)
-        ? (r.options_json as { key: string; text_html: string }[]).map((o) => ({
-            key: o.key,
-            textHtml: o.text_html,
-          }))
-        : [],
+      options: (() => {
+        const raw = r.options_json;
+        if (!Array.isArray(raw) || raw.length === 0) return [];
+        const KEYS = ['A','B','C','D','E','F'];
+        const first = raw[0];
+        // Plain string array: ["5","7","6","4"]
+        if (typeof first === 'string' || typeof first === 'number') {
+          return (raw as (string|number)[]).map((v, i) => ({
+            key: KEYS[i] || String(i + 1),
+            textHtml: String(v),
+          }));
+        }
+        // Object array: [{key, text_html}, ...]
+        return (raw as Record<string, unknown>[]).map((o, i) => ({
+          key: (o.key as string) || (o.label as string) || KEYS[i] || String(i + 1),
+          textHtml: (o.text_html as string) || (o.text as string) || (o.value as string) || (o.content as string) || '',
+        }));
+      })(),
       correctAnswer: r.answer_json,
       steps: Array.isArray(r.steps_json) ? r.steps_json : [],
       studentAnswer: r.student_answer,

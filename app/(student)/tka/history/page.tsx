@@ -1,0 +1,298 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useApp } from '@/lib/theme';
+import { useBreakpoint } from '@/hooks/useBreakpoint';
+
+interface TryoutSession {
+  sessionId: string;
+  scheduleId: number;
+  blueprintName: string;
+  attemptNo: number;
+  isOfficial: boolean;
+  status: string;
+  startedAt: string;
+  submittedAt: string | null;
+  totalItems: number;
+  correctItems: number | null;
+  scorePct: number | null;
+  stars: number | null;
+  durationSec: number | null;
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('id-ID', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+}
+
+function formatDuration(sec: number | null): string {
+  if (!sec) return '-';
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+function Stars({ count }: { count: number | null }) {
+  if (count === null) return <span style={{ color: '#94a3b8' }}>–</span>;
+  return (
+    <span>
+      {'★'.repeat(count)}<span style={{ opacity: 0.3 }}>{'★'.repeat(3 - count)}</span>
+    </span>
+  );
+}
+
+export default function TryoutHistoryPage() {
+  const { C, fs } = useApp();
+  const bp = useBreakpoint();
+  const router = useRouter();
+
+  const [sessions, setSessions] = useState<TryoutSession[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filterStatus, setFilterStatus] = useState<'all' | 'submitted' | 'in_progress'>('all');
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/tka/tryouts/history');
+        const data = await res.json() as { sessions: TryoutSession[] };
+        setSessions(data.sessions);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const filtered = sessions.filter((s) => {
+    if (filterStatus === 'submitted')   return s.status === 'submitted';
+    if (filterStatus === 'in_progress') return s.status === 'in_progress';
+    return true;
+  });
+
+  const submittedCount   = sessions.filter((s) => s.status === 'submitted').length;
+  const inProgressCount  = sessions.filter((s) => s.status === 'in_progress').length;
+  const avgScore         = sessions.filter((s) => s.scorePct !== null).length > 0
+    ? sessions.filter((s) => s.scorePct !== null).reduce((sum, s) => sum + (s.scorePct ?? 0), 0)
+      / sessions.filter((s) => s.scorePct !== null).length
+    : null;
+
+  const FilterBtn = ({ val, label }: { val: typeof filterStatus; label: string }) => (
+    <button
+      onClick={() => setFilterStatus(val)}
+      style={{
+        padding: '6px 14px',
+        borderRadius: 20,
+        border: `1.5px solid ${filterStatus === val ? '#6366f1' : C.border}`,
+        background: filterStatus === val ? '#ede9fe' : C.surface2,
+        color: filterStatus === val ? '#6366f1' : C.textSub,
+        fontSize: fs(12),
+        fontWeight: 700,
+        cursor: 'pointer',
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 32px', maxWidth: 760, margin: '0 auto' }}>
+      <button
+        onClick={() => router.push('/tka')}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(13), marginBottom: 20 }}
+      >
+        ← Kembali ke Peta
+      </button>
+
+      <h1 style={{ fontSize: fs(20), fontWeight: 900, color: C.text, marginBottom: 4 }}>
+        Riwayat Tryout
+      </h1>
+      <p style={{ fontSize: fs(13), color: C.textSub, marginBottom: 20 }}>
+        Semua sesi tryout yang pernah kamu kerjakan
+      </p>
+
+      {/* Summary stats */}
+      {!loading && sessions.length > 0 && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: bp.isMobile ? '1fr 1fr' : 'repeat(4, 1fr)',
+            gap: 10,
+            marginBottom: 20,
+          }}
+        >
+          {[
+            { label: 'Total Sesi',    value: sessions.length,            color: C.text   },
+            { label: 'Selesai',       value: submittedCount,             color: '#059669' },
+            { label: 'Belum Selesai', value: inProgressCount,            color: '#d97706' },
+            { label: 'Rata-rata',     value: avgScore !== null ? `${avgScore.toFixed(1)}%` : '-', color: '#6366f1' },
+          ].map(({ label, value, color }) => (
+            <div
+              key={label}
+              style={{
+                background: C.surface2,
+                border: `1px solid ${C.border}`,
+                borderRadius: 14,
+                padding: '14px 16px',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: fs(24), fontWeight: 900, color }}>{value}</div>
+              <div style={{ fontSize: fs(11), color: C.textSub, marginTop: 2 }}>{label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Filter */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <FilterBtn val="all"         label={`Semua (${sessions.length})`} />
+        <FilterBtn val="submitted"   label={`Selesai (${submittedCount})`} />
+        <FilterBtn val="in_progress" label={`Belum (${inProgressCount})`} />
+      </div>
+
+      {/* List */}
+      {loading ? (
+        <div style={{ padding: 32, textAlign: 'center', color: C.textSub }}>Memuat...</div>
+      ) : filtered.length === 0 ? (
+        <div
+          style={{
+            padding: '48px 24px',
+            textAlign: 'center',
+            color: C.textSub,
+            background: C.surface2,
+            borderRadius: 16,
+            border: `1px solid ${C.border}`,
+          }}
+        >
+          <div style={{ fontSize: 48, marginBottom: 12 }}>📋</div>
+          <div style={{ fontSize: fs(14), fontWeight: 600 }}>Belum ada sesi tryout</div>
+          <div style={{ fontSize: fs(12), marginTop: 4 }}>Kerjakan tryout dari peta TKA untuk mulai.</div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {filtered.map((s) => {
+            const isDone = s.status === 'submitted';
+            const pct    = s.scorePct ?? 0;
+
+            return (
+              <div
+                key={s.sessionId}
+                style={{
+                  background: C.surface,
+                  border: `1.5px solid ${isDone ? C.border : '#fde68a'}`,
+                  borderRadius: 14,
+                  padding: bp.isMobile ? '14px 12px' : '16px 20px',
+                  display: 'flex',
+                  gap: 14,
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                }}
+              >
+                {/* Score circle */}
+                <div
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: '50%',
+                    flexShrink: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: isDone
+                      ? pct >= 70 ? '#ecfdf5' : pct >= 50 ? '#fefce8' : '#fef2f2'
+                      : '#fef9c3',
+                    border: `2px solid ${isDone
+                      ? pct >= 70 ? '#6ee7b7' : pct >= 50 ? '#fde68a' : '#fca5a5'
+                      : '#fde68a'}`,
+                  }}
+                >
+                  {isDone ? (
+                    <>
+                      <div style={{ fontSize: fs(14), fontWeight: 900, color: pct >= 70 ? '#059669' : pct >= 50 ? '#d97706' : '#dc2626', lineHeight: 1 }}>
+                        {pct.toFixed(0)}
+                      </div>
+                      <div style={{ fontSize: fs(9), color: C.textSub }}>%</div>
+                    </>
+                  ) : (
+                    <div style={{ fontSize: 20 }}>⏳</div>
+                  )}
+                </div>
+
+                {/* Info */}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: fs(14), fontWeight: 700, color: C.text, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {s.blueprintName}
+                  </div>
+                  <div style={{ fontSize: fs(11), color: C.textSub, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <span>{formatDate(s.startedAt)}</span>
+                    {isDone && s.correctItems !== null && (
+                      <span>· {s.correctItems}/{s.totalItems} benar</span>
+                    )}
+                    {isDone && <span>· <Stars count={s.stars} /></span>}
+                    {s.durationSec && isDone && <span>· {formatDuration(s.durationSec)}</span>}
+                    {s.isOfficial && (
+                      <span
+                        style={{
+                          background: '#6366f1',
+                          color: '#fff',
+                          borderRadius: 10,
+                          padding: '1px 7px',
+                          fontSize: fs(10),
+                          fontWeight: 700,
+                        }}
+                      >
+                        Official
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                  {isDone ? (
+                    <button
+                      onClick={() => router.push(`/tka/tryout/${s.scheduleId}/review?session=${s.sessionId}`)}
+                      style={{
+                        background: '#6366f1',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: 8,
+                        padding: '7px 14px',
+                        fontSize: fs(12),
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Lihat Pembahasan
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => router.push(`/tka/tryout/${s.scheduleId}`)}
+                      style={{
+                        background: '#d97706',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: 8,
+                        padding: '7px 14px',
+                        fontSize: fs(12),
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Lanjutkan
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,7 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { query } from '@/lib/db';
 import { redis } from '@/lib/redis';
-import { formatItemForClient, type TkaItemRaw } from '@/lib/tka/core';
+import { formatItemForClient, resolveAnswerKey, type TkaItemRaw } from '@/lib/tka/core';
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 import { TKA_SESSION_KEY, TKA_SESSION_TTL } from '@/lib/tka/redis-keys';
 import { randomUUID } from 'crypto';
 
@@ -52,10 +61,7 @@ export async function POST(
 
   const sched = schedRows[0];
   const now = Date.now();
-  const opens = new Date(sched.opens_at).getTime();
   const closes = new Date(sched.closes_at).getTime();
-  if (now < opens) return NextResponse.json({ error: 'Tryout not open yet' }, { status: 403 });
-  if (now > closes) return NextResponse.json({ error: 'Tryout already closed' }, { status: 403 });
 
   // Check existing in-progress session
   const existingRows = await query<{ id: string; attempt_no: number }>(
@@ -116,6 +122,46 @@ export async function POST(
 
   if (items.length === 0) return NextResponse.json({ error: 'No items in form' }, { status: 400 });
 
+  // Shuffle item order and option order per session (anti-memorization)
+  const KEYS = ['A','B','C','D','E','F'];
+  const shuffledItems = shuffle(items).map((item) => {
+    if (!Array.isArray(item.options_json) || item.options_json.length === 0) return item;
+    // Only shuffle MC/multi options (not tf_multi — pernyataan order matters)
+    if (item.item_type === 'tf_multi') return item;
+
+    const originalOptions = (item.options_json as unknown[]).map((v, i) => ({
+      key: KEYS[i] || String(i),
+      text: String(v),
+    }));
+
+    // Resolve the correct answer key in original order
+    const originalParsed = originalOptions.map((o) => ({ key: o.key }));
+    const correctKeyOriginal = resolveAnswerKey(item.answer_json, originalParsed);
+
+    // Shuffle the option texts
+    const shuffledTexts = shuffle(originalOptions);
+
+    // Find which new position has the correct text value
+    const correctText = originalOptions.find((o) => o.key === correctKeyOriginal)?.text;
+    const newCorrectKey = shuffledTexts.find((o) => o.text === correctText)?.key ?? correctKeyOriginal;
+
+    // Build new options_json (plain string array, same format as DB)
+    const newOptionsJson = shuffledTexts.map((o) => o.text);
+
+    // Update answer_json to use new key
+    const newAnswerJson = item.item_type === 'multi'
+      ? (Array.isArray(item.answer_json)
+          ? (item.answer_json as unknown[]).map((a) => {
+              const origKey = resolveAnswerKey(a, originalParsed);
+              const origText = originalOptions.find((o) => o.key === origKey)?.text;
+              return shuffledTexts.find((o) => o.text === origText)?.key ?? origKey;
+            })
+          : item.answer_json)
+      : newCorrectKey;
+
+    return { ...item, options_json: newOptionsJson, answer_json: newAnswerJson };
+  });
+
   // Create session in DB
   const sessionId = randomUUID();
   const deadlineAt = new Date(Math.min(closes, now + sched.duration_min * 60 * 1000));
@@ -129,7 +175,7 @@ export async function POST(
     [
       sessionId, enrollment_id, studentId, program_id,
       sched.form_id, scheduleIdInt, sched.week_id,
-      attemptNo, isOfficial, items.length, deadlineAt.toISOString(),
+      attemptNo, isOfficial, shuffledItems.length, deadlineAt.toISOString(),
     ]
   );
 
@@ -142,12 +188,12 @@ export async function POST(
     scheduleId: scheduleIdInt,
     formId: sched.form_id,
     mode: 'tryout',
-    items: items.map((item) => ({
+    items: shuffledItems.map((item) => ({
       ...formatItemForClient(item),
       _answerJson: item.answer_json,
       _stepsJson: item.steps_json,
     })),
-    answers: {} as Record<string, unknown>, // autosaved answers
+    answers: {} as Record<string, unknown>,
     deadline: deadlineAt.toISOString(),
     startedAt: Date.now(),
   };
@@ -156,10 +202,10 @@ export async function POST(
 
   return NextResponse.json({
     sessionId,
-    items: items.map(formatItemForClient),
+    items: shuffledItems.map(formatItemForClient),
     answers: {},
     durationMin: sched.duration_min,
-    totalItems: items.length,
+    totalItems: shuffledItems.length,
     isResume: false,
     deadline: deadlineAt.toISOString(),
   });

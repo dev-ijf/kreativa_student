@@ -16,7 +16,7 @@ const DEFAULTS = {
   primaryColor: '#6c34c1',
   secondaryColor: '#5001b2',
   faviconUrl: 'https://tguray8zidjbrs4r.public.blob.vercel-storage.com/logo/logo-ken-full.png',
-  portalTitle: 'Kreativa — Adaptive Learning',
+  portalTitle: 'Kreativa — Student Portal',
 };
 
 function normalizeHost(host: string): string {

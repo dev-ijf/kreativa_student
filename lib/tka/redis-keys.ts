@@ -1,5 +1,5 @@
 export const TKA_SESSION_KEY = (sessionId: string) => `tka:session:${sessionId}`;
-export const TKA_SESSION_TTL = 60 * 60 * 2; // 2h
+export const TKA_SESSION_TTL = 60 * 60 * 24; // 24h (no time limit on tryout)
 
 export const TKA_LB_KEY = (runId: number) => `tka:lb:${runId}:alltime`;
 export const TKA_LB_CLASS_KEY = (runId: number, classId: number) =>

@@ -9,20 +9,15 @@ import { usePortalTheme } from '@/lib/portal-theme';
 import { isLightColor } from '@/lib/color-utils';
 import { Av, ConfirmDialog } from '@/components/ui';
 import { useSession, signOut } from 'next-auth/react';
-import { useLevelName } from '@/hooks/useLevelName';
-
 export interface NavItem {
-  id: 'dashboard' | 'practice' | 'tka' | 'leaderboard' | 'history' | 'profile';
+  id: 'dashboard' | 'tka' | 'profile';
   icon: string;
   route: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', icon: '⊞', route: '/dashboard' },
-  { id: 'practice', icon: '◈', route: '/practice' },
   { id: 'tka', icon: '🎯', route: '/tka' },
-  { id: 'leaderboard', icon: '◉', route: '/leaderboard' },
-  { id: 'history', icon: '◷', route: '/history' },
   { id: 'profile', icon: '◎', route: '/profile' },
 ];
 
@@ -152,7 +147,6 @@ export function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
   const fullName = session?.user?.fullName || session?.user?.name || 'Student';
-  const levelName = useLevelName();
   const ini = (fullName.split(' ').map((s) => s[0]).slice(0, 2).join('') || 'S').toUpperCase();
   const [logoutOpen, setLogoutOpen] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
@@ -293,9 +287,6 @@ export function Sidebar() {
             >
               {fullName}
             </div>
-            {levelName && (
-              <div style={{ fontSize: fs(11), color: nc.muted }}>{t.gradeBand} {levelName}</div>
-            )}
           </div>
         </div>
 
@@ -416,9 +407,7 @@ export function MobileTopBar({
   const ini = (fullName.split(' ').map((s) => s[0]).slice(0, 2).join('') || 'S').toUpperCase();
   const titleMap: Record<string, string> = {
     '/dashboard': t.dashboard,
-    '/practice': t.practice,
-    '/leaderboard': t.leaderboard,
-    '/history': t.history,
+    '/tka': t.tka,
     '/profile': t.profile,
   };
   const computedTitle = title ?? (pathname ? titleMap[pathname] : undefined) ?? 'Kreativa';

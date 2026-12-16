@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, use } from 'react';
+import React, { useState, useCallback, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -25,7 +25,7 @@ interface FeedbackState {
   streak: number;
 }
 
-type PhaseType = 'loading' | 'quiz' | 'feedback' | 'done';
+type LoadPhase = 'loading' | 'quiz' | 'done';
 
 export default function TkaPracticePage({ params }: { params: Promise<{ setId: string }> }) {
   const { setId } = use(params);
@@ -33,20 +33,22 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
   const bp = useBreakpoint();
   const router = useRouter();
 
-  const [phase, setPhase] = useState<PhaseType>('loading');
+  const [loadPhase, setLoadPhase] = useState<LoadPhase>('loading');
   const [sessionId, setSessionId] = useState('');
   const [setName, setSetName] = useState('');
   const [items, setItems] = useState<ClientItem[]>([]);
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [selectedAnswer, setSelectedAnswer] = useState<unknown>(null);
-  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
-  const [showSteps, setShowSteps] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(60);
-  const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ stars: number; scorePct: number; correctItems: number; totalItems: number } | null>(null);
 
+  // Per-item state
+  const [answers, setAnswers] = useState<Record<string, unknown>>({});
+  const [submitted, setSubmitted] = useState<Set<string>>(new Set());
+  const [feedbacks, setFeedbacks] = useState<Record<string, FeedbackState>>({});
+  const [submitting, setSubmitting] = useState<Record<string, boolean>>({});
+  const [showSteps, setShowSteps] = useState<Record<string, boolean>>({});
+  const [ending, setEnding] = useState(false);
+
   // Start session on mount
-  useEffect(() => {
+  React.useEffect(() => {
     (async () => {
       try {
         const res = await fetch(`/api/tka/practice/${setId}/start`, { method: 'POST' });
@@ -55,90 +57,70 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
         setSessionId(data.sessionId);
         setSetName(data.setName);
         setItems(data.items);
-        setTimeLeft(data.items[0]?.estSeconds ?? 60);
-        setPhase('quiz');
+        setLoadPhase('quiz');
       } catch (e) {
         console.error(e);
-        setPhase('done');
+        setLoadPhase('done');
       }
     })();
   }, [setId]);
 
-  // Timer
-  useEffect(() => {
-    if (phase !== 'quiz') return;
-    if (timeLeft <= 0) {
-      handleSubmit();
-      return;
-    }
-    const tid = setTimeout(() => setTimeLeft((t) => t - 1), 1000);
-    return () => clearTimeout(tid);
-  }, [phase, timeLeft]);
-
-  const handleSubmit = useCallback(async () => {
-    if (phase !== 'quiz' || submitting) return;
-    const item = items[currentIdx];
-    if (!item) return;
-    setSubmitting(true);
+  const handleSubmitItem = useCallback(async (itemId: string) => {
+    if (submitted.has(itemId) || submitting[itemId]) return;
+    setSubmitting((s) => ({ ...s, [itemId]: true }));
 
     try {
+      const item = items.find((it) => it.id === itemId);
+      if (!item) return;
       const res = await fetch('/api/tka/practice/answer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sessionId,
-          itemId: item.id,
-          answer: selectedAnswer,
-          responseMs: (item.estSeconds - timeLeft) * 1000,
+          itemId,
+          answer: answers[itemId] ?? null,
+          responseMs: item.estSeconds * 1000,
         }),
       });
       const data = await res.json() as FeedbackState;
-      setFeedback(data);
-      setShowSteps(false);
-      setPhase('feedback');
-
+      setFeedbacks((f) => ({ ...f, [itemId]: data }));
+      setSubmitted((s) => new Set([...s, itemId]));
       if (data.isCorrect) {
-        confetti({ particleCount: 60, spread: 70, origin: { y: 0.6 }, zIndex: 9999 });
+        confetti({ particleCount: 40, spread: 60, origin: { y: 0.6 }, zIndex: 9999 });
       }
     } catch (e) {
       console.error(e);
     } finally {
-      setSubmitting(false);
+      setSubmitting((s) => ({ ...s, [itemId]: false }));
     }
-  }, [phase, submitting, items, currentIdx, sessionId, selectedAnswer, timeLeft]);
+  }, [submitted, submitting, items, sessionId, answers]);
 
-  const handleNext = useCallback(async () => {
-    const nextIdx = currentIdx + 1;
-    if (nextIdx >= items.length) {
-      // End session
-      try {
-        const res = await fetch(`/api/tka/practice/${setId}/end`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId }),
-        });
-        const data = await res.json() as { stars: number; scorePct: number; correctItems: number; totalItems: number };
-        setResult(data);
-        if (data.stars >= 2) {
-          setTimeout(() => confetti({ particleCount: 120, spread: 90, origin: { y: 0.5 }, zIndex: 9999 }), 300);
-        }
-      } catch (e) {
-        console.error(e);
+  const handleEnd = useCallback(async () => {
+    if (ending) return;
+    setEnding(true);
+    try {
+      const res = await fetch(`/api/tka/practice/${setId}/end`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId }),
+      });
+      const data = await res.json() as { stars: number; scorePct: number; correctItems: number; totalItems: number };
+      setResult(data);
+      if (data.stars >= 2) {
+        setTimeout(() => confetti({ particleCount: 120, spread: 90, origin: { y: 0.5 }, zIndex: 9999 }), 300);
       }
-      setPhase('done');
-    } else {
-      setCurrentIdx(nextIdx);
-      setSelectedAnswer(null);
-      setFeedback(null);
-      setTimeLeft(items[nextIdx]?.estSeconds ?? 60);
-      setPhase('quiz');
+    } catch (e) {
+      console.error(e);
     }
-  }, [currentIdx, items, setId, sessionId]);
+    setLoadPhase('done');
+  }, [ending, setId, sessionId]);
 
-  const item = items[currentIdx];
-  const progress = items.length > 0 ? ((currentIdx + (phase === 'done' ? 1 : 0)) / items.length) * 100 : 0;
+  const submittedCount = submitted.size;
+  const totalCount = items.length;
+  const allSubmitted = totalCount > 0 && submittedCount >= totalCount;
+  const progressPct = totalCount > 0 ? (submittedCount / totalCount) * 100 : 0;
 
-  if (phase === 'loading') {
+  if (loadPhase === 'loading') {
     return (
       <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(14) }}>
         {t.loading}
@@ -146,16 +128,14 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
     );
   }
 
-  if (phase === 'done' && result) {
+  if (loadPhase === 'done' && result) {
     const starEmojis = ['', '⭐', '⭐⭐', '⭐⭐⭐'];
     return (
       <div
         style={{
-          padding: bp.isMobile ? '12px 10px' : '32px 32px',
-          maxWidth: bp.isDesktop ? 1100 : 800,
+          padding: bp.isMobile ? '24px 16px' : '48px 32px',
+          maxWidth: 600,
           margin: '0 auto',
-          width: '100%',
-          boxSizing: 'border-box',
           textAlign: 'center',
         }}
       >
@@ -202,24 +182,18 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
     );
   }
 
-  if (!item) return null;
-
-  const isMulti = item.itemType === 'multi';
-  const isTf = item.itemType === 'tf_multi';
-  const isText = item.itemType === 'short_text' || item.itemType === 'numeric';
-
   return (
     <div
       style={{
-        padding: bp.isMobile ? '12px 10px' : '32px 32px',
+        padding: bp.isMobile ? '12px 10px' : '24px 32px',
         maxWidth: bp.isDesktop ? 1100 : 800,
         margin: '0 auto',
         width: '100%',
         boxSizing: 'border-box',
       }}
     >
-      {/* Header: progress + timer */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+      {/* Header: progress bar */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, position: 'sticky', top: 0, background: C.bg, zIndex: 10, padding: '8px 0' }}>
         <button
           onClick={() => router.back()}
           style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(13) }}
@@ -230,7 +204,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
           <div
             style={{
               height: '100%',
-              width: `${progress}%`,
+              width: `${progressPct}%`,
               background: '#6366f1',
               borderRadius: 3,
               transition: 'width 0.3s',
@@ -238,302 +212,307 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
           />
         </div>
         <div style={{ fontSize: fs(12), color: C.textSub, flexShrink: 0 }}>
-          {currentIdx + 1}/{items.length}
-        </div>
-        <div
-          style={{
-            fontSize: fs(13),
-            fontWeight: 700,
-            color: timeLeft <= 10 ? '#dc2626' : C.text,
-            minWidth: 36,
-            textAlign: 'right',
-          }}
-        >
-          {timeLeft}s
+          {submittedCount}/{totalCount} dijawab
         </div>
       </div>
 
       {/* Set name */}
-      <div style={{ fontSize: fs(11), color: C.textSub, marginBottom: 10, fontWeight: 600 }}>
-        {setName} · Soal {currentIdx + 1}
+      <div style={{ fontSize: fs(14), fontWeight: 700, color: C.textSub, marginBottom: 20 }}>
+        {setName}
       </div>
 
-      {/* Stem */}
-      <div
-        style={{
-          background: C.surface2,
-          border: `1px solid ${C.border}`,
-          borderRadius: 12,
-          padding: '16px 20px',
-          marginBottom: 16,
-        }}
-      >
-        <span dangerouslySetInnerHTML={{ __html: item.stemHtml }} style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7 }} />
-      </div>
+      {/* All questions */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        {items.map((item, idx) => {
+          const ans = answers[item.id];
+          const fb = feedbacks[item.id];
+          const isSubmitted = submitted.has(item.id);
+          const isSubmittingThis = !!submitting[item.id];
+          const isMulti = item.itemType === 'multi';
+          const isTf = item.itemType === 'tf_multi';
+          const isText = item.itemType === 'short_text' || item.itemType === 'numeric';
 
-      {/* Answer options */}
-      {!isText && !isTf && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: bp.isMobile ? '1fr' : '1fr 1fr',
-            gap: 8,
-            marginBottom: 16,
-          }}
-        >
-          {item.options.map((opt) => {
-            const selected = isMulti
-              ? Array.isArray(selectedAnswer) && (selectedAnswer as string[]).includes(opt.key)
-              : selectedAnswer === opt.key;
-            let bg = C.surface2;
-            let border = C.border;
-            let textColor = C.text;
+          return (
+            <div
+              key={item.id}
+              style={{
+                background: C.surface,
+                border: `1.5px solid ${isSubmitted ? (fb?.isCorrect ? '#6ee7b7' : '#fca5a5') : C.border}`,
+                borderRadius: 14,
+                padding: bp.isMobile ? '14px 12px' : '20px 24px',
+              }}
+            >
+              {/* Question number */}
+              <div style={{ fontSize: fs(12), color: C.textMuted, fontWeight: 600, marginBottom: 8 }}>
+                Soal {idx + 1}
+              </div>
 
-            if (phase === 'feedback' && feedback) {
-              const correctAns = feedback.correctAnswer;
-              const isCorrectOpt = Array.isArray(correctAns)
-                ? (correctAns as string[]).includes(opt.key)
-                : correctAns === opt.key;
-              if (isCorrectOpt) {
-                bg = '#ecfdf5'; border = '#6ee7b7'; textColor = '#059669';
-              } else if (selected) {
-                bg = '#fef2f2'; border = '#fca5a5'; textColor = '#dc2626';
-              }
-            } else if (selected) {
-              bg = '#ede9fe'; border = '#a78bfa';
-            }
-
-            return (
-              <button
-                key={opt.key}
-                disabled={phase === 'feedback'}
-                onClick={() => {
-                  if (isMulti) {
-                    const prev = Array.isArray(selectedAnswer) ? (selectedAnswer as string[]) : [];
-                    if (prev.includes(opt.key)) {
-                      setSelectedAnswer(prev.filter((k) => k !== opt.key));
-                    } else {
-                      setSelectedAnswer([...prev, opt.key]);
-                    }
-                  } else {
-                    setSelectedAnswer(opt.key);
-                  }
-                }}
-                style={{
-                  background: bg,
-                  border: `2px solid ${border}`,
-                  borderRadius: 12,
-                  padding: '10px 12px',
-                  minHeight: 46,
-                  cursor: phase === 'feedback' ? 'default' : 'pointer',
-                  textAlign: 'left',
-                  display: 'flex',
-                  gap: 10,
-                  alignItems: 'center',
-                }}
-              >
-                <span style={{ fontWeight: 700, color: textColor, flexShrink: 0, fontSize: fs(14) }}>
-                  {opt.key}.
-                </span>
-                <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(14), color: textColor, lineHeight: 1.5 }} />
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Text/numeric input */}
-      {isText && (
-        <input
-          type={item.itemType === 'numeric' ? 'number' : 'text'}
-          value={typeof selectedAnswer === 'string' || typeof selectedAnswer === 'number' ? String(selectedAnswer) : ''}
-          onChange={(e) => setSelectedAnswer(e.target.value)}
-          disabled={phase === 'feedback'}
-          placeholder={t.typePlaceholder}
-          style={{
-            width: '100%',
-            border: `1.5px solid ${C.border}`,
-            borderRadius: 10,
-            padding: '12px 16px',
-            fontSize: fs(15),
-            color: C.text,
-            background: C.surface2,
-            marginBottom: 16,
-            boxSizing: 'border-box',
-          }}
-        />
-      )}
-
-      {/* TF multi */}
-      {isTf && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-          {item.options.map((opt, oi) => {
-            const ans = typeof selectedAnswer === 'object' && selectedAnswer !== null
-              ? (selectedAnswer as Record<string, boolean>)[String(oi + 1)]
-              : undefined;
-            return (
+              {/* Stem */}
               <div
-                key={opt.key}
                 style={{
-                  background: C.surface2,
-                  border: `1px solid ${C.border}`,
+                  background: C.bg,
                   borderRadius: 10,
-                  padding: '12px 14px',
-                  display: 'flex',
-                  gap: 10,
-                  alignItems: 'center',
+                  padding: '12px 16px',
+                  marginBottom: 14,
                 }}
               >
-                <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ flex: 1, fontSize: fs(14), color: C.text }} />
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {(['true', 'false'] as const).map((val) => {
-                    const isVal = val === 'true';
-                    const sel = ans === isVal;
+                <span dangerouslySetInnerHTML={{ __html: item.stemHtml }} style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7 }} />
+              </div>
+
+              {/* MC / multi options */}
+              {!isText && !isTf && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: bp.isMobile ? '1fr' : '1fr 1fr',
+                    gap: 8,
+                    marginBottom: 14,
+                  }}
+                >
+                  {item.options.map((opt) => {
+                    const selected = isMulti
+                      ? Array.isArray(ans) && (ans as string[]).includes(opt.key)
+                      : ans === opt.key;
+
+                    let bg = C.surface2;
+                    let border = C.border;
+                    let textColor = C.text;
+
+                    if (isSubmitted && fb) {
+                      const ca = fb.correctAnswer;
+                      const isCorrectOpt = Array.isArray(ca)
+                        ? (ca as string[]).includes(opt.key)
+                        : ca === opt.key;
+                      if (isCorrectOpt) { bg = '#ecfdf5'; border = '#6ee7b7'; textColor = '#059669'; }
+                      else if (selected) { bg = '#fef2f2'; border = '#fca5a5'; textColor = '#dc2626'; }
+                    } else if (selected) {
+                      bg = '#ede9fe'; border = '#a78bfa';
+                    }
+
                     return (
                       <button
-                        key={val}
-                        disabled={phase === 'feedback'}
+                        key={opt.key}
+                        disabled={isSubmitted}
                         onClick={() => {
-                          const prev = typeof selectedAnswer === 'object' && selectedAnswer !== null
-                            ? { ...(selectedAnswer as Record<string, boolean>) }
-                            : {};
-                          setSelectedAnswer({ ...prev, [String(oi + 1)]: isVal });
+                          if (isMulti) {
+                            const prev = Array.isArray(ans) ? (ans as string[]) : [];
+                            setAnswers((a) => ({
+                              ...a,
+                              [item.id]: prev.includes(opt.key) ? prev.filter((k) => k !== opt.key) : [...prev, opt.key],
+                            }));
+                          } else {
+                            setAnswers((a) => ({ ...a, [item.id]: opt.key }));
+                          }
                         }}
                         style={{
-                          padding: '4px 10px',
-                          borderRadius: 6,
-                          border: `1.5px solid ${sel ? '#6366f1' : C.border}`,
-                          background: sel ? '#ede9fe' : C.surface,
-                          color: sel ? '#6366f1' : C.textSub,
-                          fontWeight: 700,
-                          fontSize: fs(12),
-                          cursor: phase === 'feedback' ? 'default' : 'pointer',
+                          background: bg,
+                          border: `2px solid ${border}`,
+                          borderRadius: 10,
+                          padding: '10px 12px',
+                          minHeight: 44,
+                          cursor: isSubmitted ? 'default' : 'pointer',
+                          textAlign: 'left',
+                          display: 'flex',
+                          gap: 10,
+                          alignItems: 'center',
                         }}
                       >
-                        {isVal ? 'B' : 'S'}
+                        <span style={{ fontWeight: 700, color: textColor, flexShrink: 0, fontSize: fs(14) }}>
+                          {opt.key}.
+                        </span>
+                        <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(14), color: textColor, lineHeight: 1.5 }} />
                       </button>
                     );
                   })}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              )}
 
-      {/* Feedback */}
-      {phase === 'feedback' && feedback && (
-        <div
-          style={{
-            background: feedback.isCorrect ? '#ecfdf5' : '#fef2f2',
-            border: `1.5px solid ${feedback.isCorrect ? '#6ee7b7' : '#fca5a5'}`,
-            borderRadius: 12,
-            padding: '14px 16px',
-            marginBottom: 16,
-          }}
-        >
-          <div style={{ fontSize: fs(15), fontWeight: 800, color: feedback.isCorrect ? '#059669' : '#dc2626', marginBottom: 4 }}>
-            {feedback.isCorrect ? t.tkaCorrect : t.tkaWrong}
-          </div>
-          {!feedback.isCorrect && (() => {
-            // Resolve the correct answer key to display text
-            const ca = feedback.correctAnswer;
-            let displayKey = '';
-            if (typeof ca === 'string') displayKey = ca;
-            else if (typeof ca === 'number') displayKey = String.fromCharCode(65 + ca);
-            else if (ca && typeof ca === 'object' && 'index' in (ca as Record<string,unknown>)) {
-              displayKey = String.fromCharCode(65 + (ca as {index:number}).index);
-            }
-            const correctOpt = displayKey
-              ? item.options.find((o) => o.key.toUpperCase() === displayKey.toUpperCase())
-              : null;
-            return (
-              <div style={{ fontSize: fs(13), color: C.text, marginBottom: 6 }}>
-                Jawaban benar:{' '}
-                <strong>{displayKey}</strong>
-                {correctOpt?.textHtml && (
-                  <span>
-                    {'. '}
-                    <span dangerouslySetInnerHTML={{ __html: correctOpt.textHtml }} />
-                  </span>
-                )}
-              </div>
-            );
-          })()}
-          {feedback.steps.length > 0 && (
-            <>
-              <button
-                onClick={() => setShowSteps((s) => !s)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: '#6366f1',
-                  fontSize: fs(12),
-                  fontWeight: 600,
-                  padding: 0,
-                }}
-              >
-                {showSteps ? '▲ Sembunyikan pembahasan' : '▼ Lihat pembahasan'}
-              </button>
-              {showSteps && (
-                <div style={{ marginTop: 10 }}>
-                  {feedback.steps.map((s, si) => {
-                    const text = typeof s === 'string' ? s : (s.html || s.content || s.step || '');
+              {/* Text/numeric input */}
+              {isText && (
+                <input
+                  type={item.itemType === 'numeric' ? 'number' : 'text'}
+                  value={typeof ans === 'string' || typeof ans === 'number' ? String(ans) : ''}
+                  onChange={(e) => setAnswers((a) => ({ ...a, [item.id]: e.target.value }))}
+                  disabled={isSubmitted}
+                  placeholder={t.typePlaceholder}
+                  style={{
+                    width: '100%',
+                    border: `1.5px solid ${C.border}`,
+                    borderRadius: 10,
+                    padding: '12px 16px',
+                    fontSize: fs(15),
+                    color: C.text,
+                    background: C.surface2,
+                    marginBottom: 14,
+                    boxSizing: 'border-box',
+                  }}
+                />
+              )}
+
+              {/* TF multi */}
+              {isTf && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                  {item.options.map((opt, oi) => {
+                    const tfAns = typeof ans === 'object' && ans !== null
+                      ? (ans as Record<string, boolean>)[String(oi + 1)]
+                      : undefined;
                     return (
-                      <div key={si} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-                        <span style={{ fontSize: fs(11), fontWeight: 700, color: C.textSub, flexShrink: 0, minWidth: 20 }}>
-                          {si + 1}.
-                        </span>
-                        <span dangerouslySetInnerHTML={{ __html: text }} style={{ fontSize: fs(13), color: C.text, lineHeight: 1.6 }} />
+                      <div
+                        key={opt.key}
+                        style={{
+                          background: C.surface2,
+                          border: `1px solid ${C.border}`,
+                          borderRadius: 10,
+                          padding: '12px 14px',
+                          display: 'flex',
+                          gap: 10,
+                          alignItems: 'center',
+                        }}
+                      >
+                        <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ flex: 1, fontSize: fs(14), color: C.text }} />
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {(['true', 'false'] as const).map((val) => {
+                            const isVal = val === 'true';
+                            const sel = tfAns === isVal;
+                            return (
+                              <button
+                                key={val}
+                                disabled={isSubmitted}
+                                onClick={() => {
+                                  const prev = typeof ans === 'object' && ans !== null
+                                    ? { ...(ans as Record<string, boolean>) }
+                                    : {};
+                                  setAnswers((a) => ({ ...a, [item.id]: { ...prev, [String(oi + 1)]: isVal } }));
+                                }}
+                                style={{
+                                  padding: '4px 10px',
+                                  borderRadius: 6,
+                                  border: `1.5px solid ${sel ? '#6366f1' : C.border}`,
+                                  background: sel ? '#ede9fe' : C.surface,
+                                  color: sel ? '#6366f1' : C.textSub,
+                                  fontWeight: 700,
+                                  fontSize: fs(12),
+                                  cursor: isSubmitted ? 'default' : 'pointer',
+                                }}
+                              >
+                                {isVal ? 'B' : 'S'}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
               )}
-            </>
-          )}
-        </div>
-      )}
 
-      {/* Submit / Next button */}
-      {phase === 'quiz' && (
+              {/* Feedback */}
+              {isSubmitted && fb && (
+                <div
+                  style={{
+                    background: fb.isCorrect ? '#ecfdf5' : '#fef2f2',
+                    border: `1.5px solid ${fb.isCorrect ? '#6ee7b7' : '#fca5a5'}`,
+                    borderRadius: 10,
+                    padding: '12px 14px',
+                    marginBottom: 12,
+                  }}
+                >
+                  <div style={{ fontSize: fs(14), fontWeight: 800, color: fb.isCorrect ? '#059669' : '#dc2626', marginBottom: 4 }}>
+                    {fb.isCorrect ? t.tkaCorrect : t.tkaWrong}
+                  </div>
+                  {!fb.isCorrect && (() => {
+                    const ca = fb.correctAnswer;
+                    let displayKey = '';
+                    if (typeof ca === 'string') displayKey = ca;
+                    else if (typeof ca === 'number') displayKey = String.fromCharCode(65 + ca);
+                    else if (ca && typeof ca === 'object' && 'index' in (ca as Record<string, unknown>)) {
+                      displayKey = String.fromCharCode(65 + (ca as { index: number }).index);
+                    }
+                    const correctOpt = displayKey
+                      ? item.options.find((o) => o.key.toUpperCase() === displayKey.toUpperCase())
+                      : null;
+                    return (
+                      <div style={{ fontSize: fs(13), color: C.text, marginBottom: 6 }}>
+                        Jawaban benar: <strong>{displayKey}</strong>
+                        {correctOpt?.textHtml && (
+                          <span>. <span dangerouslySetInnerHTML={{ __html: correctOpt.textHtml }} /></span>
+                        )}
+                      </div>
+                    );
+                  })()}
+                  {fb.steps.length > 0 && (
+                    <>
+                      <button
+                        onClick={() => setShowSteps((s) => ({ ...s, [item.id]: !s[item.id] }))}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', fontSize: fs(12), fontWeight: 600, padding: 0 }}
+                      >
+                        {showSteps[item.id] ? '▲ Sembunyikan pembahasan' : '▼ Lihat pembahasan'}
+                      </button>
+                      {showSteps[item.id] && (
+                        <div style={{ marginTop: 10 }}>
+                          {fb.steps.map((s, si) => {
+                            const text = typeof s === 'string' ? s : (s.html || s.content || s.step || '');
+                            return (
+                              <div key={si} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
+                                <span style={{ fontSize: fs(11), fontWeight: 700, color: C.textSub, flexShrink: 0, minWidth: 20 }}>
+                                  {si + 1}.
+                                </span>
+                                <span dangerouslySetInnerHTML={{ __html: text }} style={{ fontSize: fs(13), color: C.text, lineHeight: 1.6 }} />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Per-item submit button */}
+              {!isSubmitted && (
+                <button
+                  onClick={() => handleSubmitItem(item.id)}
+                  disabled={isSubmittingThis || ans === undefined || ans === null || (Array.isArray(ans) && (ans as string[]).length === 0)}
+                  style={{
+                    padding: '10px 20px',
+                    background: (ans === undefined || ans === null) ? C.surface2 : '#6366f1',
+                    color: (ans === undefined || ans === null) ? C.textSub : '#fff',
+                    border: 'none',
+                    borderRadius: 10,
+                    fontSize: fs(13),
+                    fontWeight: 700,
+                    cursor: (ans === undefined || ans === null) ? 'default' : 'pointer',
+                  }}
+                >
+                  {isSubmittingThis ? '...' : 'Periksa'}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* End session button */}
+      <div style={{ marginTop: 24, paddingBottom: bp.isMobile ? 86 : 24 }}>
         <button
-          onClick={handleSubmit}
-          disabled={submitting || selectedAnswer === null}
+          onClick={handleEnd}
+          disabled={!allSubmitted || ending}
           style={{
             width: '100%',
-            background: selectedAnswer === null ? C.surface2 : '#6366f1',
-            color: selectedAnswer === null ? C.textSub : '#fff',
+            background: allSubmitted ? '#6366f1' : C.surface2,
+            color: allSubmitted ? '#fff' : C.textSub,
             border: 'none',
             borderRadius: 12,
-            padding: '14px',
-            fontSize: fs(15),
+            padding: '16px',
+            fontSize: fs(16),
             fontWeight: 700,
-            cursor: selectedAnswer === null ? 'default' : 'pointer',
+            cursor: allSubmitted ? 'pointer' : 'default',
+            transition: 'background 0.2s',
           }}
         >
-          {t.tkaSubmit}
+          {ending ? 'Memproses...' : allSubmitted ? 'Selesai & Lihat Hasil' : `Jawab semua soal dulu (${submittedCount}/${totalCount})`}
         </button>
-      )}
-      {phase === 'feedback' && (
-        <button
-          onClick={handleNext}
-          style={{
-            width: '100%',
-            background: '#6366f1',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 12,
-            padding: '14px',
-            fontSize: fs(15),
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          {currentIdx + 1 < items.length ? 'Soal Berikutnya →' : 'Selesai'}
-        </button>
-      )}
+      </div>
     </div>
   );
 }

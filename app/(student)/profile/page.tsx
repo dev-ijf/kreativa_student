@@ -86,14 +86,12 @@ export default function ProfilePage() {
 
   const { data: fetched, loading, error: fetchError } = useCachedFetchAll<{
     profile: ProfileResponse;
-    leaderboard: { myRank: MeRank | null };
   }>({
     profile: '/api/profile',
-    leaderboard: '/api/leaderboard?limit=1',
   });
 
   const profile: ProfileResponse | null = fetched.profile ?? null;
-  const me: MeRank | null = fetched.leaderboard?.myRank ?? null;
+  const me: MeRank | null = null;
 
   const fullName = profile?.student?.name || authSession?.user?.fullName || authSession?.user?.name || 'Student';
   const ini = initials(fullName);

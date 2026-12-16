@@ -8,7 +8,7 @@ import { NavPendingProvider } from '@/lib/nav-pending';
 import { useApp } from '@/lib/theme';
 import { usePathname, useRouter } from 'next/navigation';
 
-const PREFETCH_ROUTES = ['/dashboard', '/practice', '/leaderboard', '/history', '/profile'];
+const PREFETCH_ROUTES = ['/dashboard', '/tka', '/profile'];
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const { C } = useApp();
@@ -23,7 +23,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   }, [pathname, router]);
   // The quiz session screen owns its own chrome (back arrow, time bar, etc.)
   // so we hide the global top bars on mobile/tablet to avoid double headers.
-  const isQuizSession = !!pathname && /^\/practice\/[^/]+/.test(pathname);
+  const isQuizSession = !!pathname && /^\/tka\/(practice|tryout)\/[^/]+/.test(pathname);
 
   const pageContent = (
     <AnimatePresence mode="wait" initial={false}>

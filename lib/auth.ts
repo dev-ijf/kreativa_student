@@ -1,11 +1,30 @@
 import { NextAuthOptions } from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
+import CredentialsProvider from 'next-auth/providers/credentials';
+import { createHash, pbkdf2Sync } from 'crypto';
+import { redis } from './redis';
+
+void createHash; // suppress unused import lint
 import { query } from './db';
 import {
   authTelegramVars,
   getRequestAccessUrl,
   notifyTelegramEvent,
 } from '@/lib/telegram-notify';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_WINDOW = 15 * 60; // 15 menit dalam detik
+
+async function checkRateLimit(ip: string): Promise<void> {
+  if (!ip) return;
+  const key = `ratelimit:login:${ip}`;
+  const count = await redis.incr(key);
+  if (count === 1) await redis.expire(key, RATE_LIMIT_WINDOW);
+  if (count > RATE_LIMIT_MAX) {
+    throw new Error('TooManyAttempts');
+  }
+}
 
 async function requestIp(): Promise<string> {
   try {
@@ -25,10 +44,58 @@ export const authOptions: NextAuthOptions = {
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     }),
+    CredentialsProvider({
+      name: 'credentials',
+      credentials: {
+        email:    { label: 'Email',    type: 'email' },
+        password: { label: 'Password', type: 'password' },
+      },
+      async authorize(credentials, req) {
+        const email    = credentials?.email?.trim().toLowerCase() ?? '';
+        const password = credentials?.password ?? '';
+
+        if (!EMAIL_RE.test(email) || !password) return null;
+
+        const ip = (req?.headers?.['x-forwarded-for'] as string)?.split(',')[0]?.trim()
+          || (req?.headers?.['x-real-ip'] as string)
+          || '';
+
+        await checkRateLimit(ip);
+
+        const rows = await query<{
+          password_hash: string | null;
+          full_name: string;
+        }>(
+          `SELECT u.password_hash, s.full_name
+           FROM core_users u
+           JOIN core_students s ON s.user_id = u.id
+           WHERE u.email = $1 AND s.enrollment_status = 'active'
+           LIMIT 1`,
+          [email]
+        );
+
+        const row = rows[0];
+        if (!row || !row.password_hash) return null;
+
+        // Format: pbkdf2$<salt_utf8>$<hash_hex>  — PBKDF2-HMAC-SHA512, 100k iterations
+        const parts = row.password_hash.split('$');
+        if (parts.length !== 3 || parts[0] !== 'pbkdf2') return null;
+        const [, salt, storedHex] = parts;
+        const keylen = storedHex.length / 2;
+        const derived = pbkdf2Sync(password, salt, 100000, keylen, 'sha512').toString('hex');
+        const valid = derived === storedHex;
+        if (!valid) return null;
+
+        return { id: email, email, name: row.full_name, image: '' };
+      },
+    }),
   ],
   session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
   callbacks: {
-    async signIn({ user }) {
+    async signIn({ user, account }) {
+      // CredentialsProvider sudah memverifikasi di authorize(), skip re-check
+      if (account?.provider === 'credentials') return true;
+
       if (!user.email) return false;
       const rows = await query(
         `SELECT s.id FROM core_students s
@@ -55,10 +122,10 @@ export const authOptions: NextAuthOptions = {
           [user.email]
         );
         if (rows[0]) {
-          token.studentId  = rows[0].id;
-          token.schoolId   = rows[0].school_id;
-          token.fullName   = rows[0].full_name;
-          token.photoUrl   = user.image || '';
+          token.studentId = rows[0].id;
+          token.schoolId  = rows[0].school_id;
+          token.fullName  = rows[0].full_name;
+          token.photoUrl  = user.image || '';
         }
       }
       return token;

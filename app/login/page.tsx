@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { headers } from 'next/headers';
 import { getPortalTheme } from '@/lib/portal-theme-server';
 import { LoginForm } from './login-form';
@@ -38,7 +39,9 @@ export default async function LoginPage() {
             Access your courses, assignments, and academic progress seamlessly.
           </p>
 
-          <LoginForm variant="mobile" />
+          <Suspense fallback={null}>
+            <LoginForm variant="mobile" />
+          </Suspense>
         </div>
 
         <p className="text-white/60 text-xs text-center mt-8 relative z-10">
@@ -88,7 +91,9 @@ export default async function LoginPage() {
               </h2>
             </div>
 
-            <LoginForm variant="desktop" />
+            <Suspense fallback={null}>
+              <LoginForm variant="desktop" />
+            </Suspense>
 
             <p className="text-[10px] font-semibold tracking-wider uppercase text-center mt-6 text-[#94A3B8]">
               IMPORTANT

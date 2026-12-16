@@ -208,14 +208,37 @@ export default function TkaMapPage() {
     >
       {/* Header */}
       <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, margin: 0 }}>
-          {meData.programName ?? 'Misi 90: TKA Matematika'}
-        </h1>
-        <div style={{ fontSize: fs(13), color: C.textSub, marginTop: 6, lineHeight: 1.5 }}>
-          16 minggu, 16 level, satu misi: nilai 90%. Kerjakan 10 soal setiap hari, kumpulkan XP, dan taklukkan try out mingguan.
-        </div>
-        <div style={{ fontSize: fs(12), color: C.textSub, marginTop: 4, fontWeight: 600 }}>
-          {t.tkaMap} · {completedWeeks}/{totalWeeks} minggu selesai
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+          <div style={{ flex: 1 }}>
+            <h1 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, margin: 0 }}>
+              {meData.programName ?? 'Misi 90: TKA Matematika'}
+            </h1>
+            <div style={{ fontSize: fs(13), color: C.textSub, marginTop: 6, lineHeight: 1.5 }}>
+              16 minggu, 16 level, satu misi: nilai 90%. Kerjakan 10 soal setiap hari, kumpulkan XP, dan taklukkan try out mingguan.
+            </div>
+            <div style={{ fontSize: fs(12), color: C.textSub, marginTop: 4, fontWeight: 600 }}>
+              {t.tkaMap} · {completedWeeks}/{totalWeeks} minggu selesai
+            </div>
+          </div>
+          <button
+            onClick={() => router.push('/tka/history')}
+            style={{
+              flexShrink: 0,
+              background: C.surface2,
+              border: `1px solid ${C.border}`,
+              borderRadius: 10,
+              padding: '8px 14px',
+              fontSize: fs(12),
+              fontWeight: 700,
+              color: C.textSub,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            📋 Riwayat Tryout
+          </button>
         </div>
       </div>
 

@@ -8,14 +8,14 @@ import { TKA_SESSION_KEY, TKA_SESSION_TTL } from '@/lib/tka/redis-keys';
 /** Autosave one answer change */
 export async function PUT(
   req: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> }
+  { params }: { params: Promise<{ scheduleId: string }> }
 ) {
   const session = await getAppSession(req);
   if (!session?.user?.studentId) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { sessionId } = await params;
+  const { scheduleId: sessionId } = await params;
   const body = await req.json() as { itemId: string; answer: unknown };
 
   const raw = await redis.get<string>(TKA_SESSION_KEY(sessionId));

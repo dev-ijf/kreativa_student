@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
-
 interface ClientItem {
   id: string;
   itemType: 'mc' | 'multi' | 'tf_multi' | 'numeric' | 'short_text';
@@ -24,7 +23,6 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
   const [sessionId, setSessionId] = useState('');
   const [items, setItems] = useState<ClientItem[]>([]);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
-  const [currentIdx, setCurrentIdx] = useState(0);
   const [deadline, setDeadline] = useState<Date | null>(null);
   const [timeLeft, setTimeLeft] = useState(0);
   const [saved, setSaved] = useState(true);
@@ -32,6 +30,9 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
   const [showConfirm, setShowConfirm] = useState(false);
   const [result, setResult] = useState<{ stars: number; scorePct: number; correctItems: number; totalItems: number; sessionId: string } | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  // prevent double-submit from timer
+  const submitted = useRef(false);
 
   useEffect(() => {
     (async () => {
@@ -70,9 +71,10 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
     const tid = setInterval(() => {
       const left = Math.max(0, Math.round((deadline.getTime() - Date.now()) / 1000));
       setTimeLeft(left);
-      if (left === 0) handleSubmit();
+      if (left === 0 && !submitted.current) handleSubmit();
     }, 1000);
     return () => clearInterval(tid);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deadline]);
 
   const autosave = useCallback(async (itemId: string, answer: unknown) => {
@@ -99,7 +101,8 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
   }, [autosave]);
 
   const handleSubmit = useCallback(async () => {
-    if (!sessionId || submitting) return;
+    if (!sessionId || submitting || submitted.current) return;
+    submitted.current = true;
     setSubmitting(true);
     try {
       const res = await fetch(`/api/tka/tryouts/${sessionId}/submit`, { method: 'POST' });
@@ -107,20 +110,30 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
       setResult(data);
     } catch (e) {
       console.error(e);
+      submitted.current = false;
     } finally {
       setSubmitting(false);
       setShowConfirm(false);
     }
   }, [sessionId, submitting]);
 
-  const item = items[currentIdx];
-  const answeredCount = Object.values(answers).filter((a) => a !== null && a !== undefined).length;
+  const scrollToItem = (id: string) => {
+    itemRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const formatTime = (secs: number) => {
-    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60).toString().padStart(2, '0');
     const s = (secs % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
+    return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
   };
+
+  const answeredCount = Object.values(answers).filter((a) => {
+    if (a === null || a === undefined) return false;
+    if (Array.isArray(a)) return a.length > 0;
+    if (typeof a === 'object') return Object.keys(a as object).length > 0;
+    return true;
+  }).length;
 
   if (loading) {
     return (
@@ -131,41 +144,106 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
   }
 
   if (result) {
+    const pct = result.scorePct;
+    const wrongCount = result.totalItems - result.correctItems;
     return (
-      <div style={{ padding: 32, maxWidth: 480, margin: '0 auto', textAlign: 'center' }}>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>
+      <div style={{ padding: bp.isMobile ? '24px 16px' : '48px 32px', maxWidth: 520, margin: '0 auto' }}>
+        {/* Stars */}
+        <div style={{ textAlign: 'center', fontSize: 48, marginBottom: 12 }}>
           {['', '⭐', '⭐⭐', '⭐⭐⭐'][result.stars] || '🎯'}
         </div>
-        <h2 style={{ fontSize: fs(20), fontWeight: 800, color: C.text, marginBottom: 8 }}>
+        <h2 style={{ textAlign: 'center', fontSize: fs(22), fontWeight: 900, color: C.text, marginBottom: 4 }}>
           {t.tkaSessionDone}
         </h2>
-        <div style={{ fontSize: fs(14), color: C.textSub, marginBottom: 24 }}>
-          {result.correctItems} / {result.totalItems} benar · {result.scorePct.toFixed(1)}%
-        </div>
-        <button
-          onClick={() => router.push(`/tka/tryout/${scheduleId}/review?session=${result.sessionId}`)}
+        <p style={{ textAlign: 'center', fontSize: fs(13), color: C.textSub, marginBottom: 24 }}>
+          {'★'.repeat(result.stars)}{'☆'.repeat(3 - result.stars)}
+        </p>
+
+        {/* Score card */}
+        <div
           style={{
-            background: '#6366f1',
+            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+            borderRadius: 20,
+            padding: '28px 24px',
             color: '#fff',
-            border: 'none',
-            borderRadius: 10,
-            padding: '12px 24px',
-            fontSize: fs(14),
-            fontWeight: 700,
-            cursor: 'pointer',
+            marginBottom: 20,
+            textAlign: 'center',
           }}
         >
-          {t.tkaViewReview}
-        </button>
+          <div style={{ fontSize: fs(48), fontWeight: 900, lineHeight: 1 }}>
+            {pct.toFixed(1)}<span style={{ fontSize: fs(20), opacity: 0.8 }}>%</span>
+          </div>
+          <div style={{ marginTop: 16, height: 10, background: 'rgba(255,255,255,0.2)', borderRadius: 5, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${pct}%`, background: '#6ee7b7', borderRadius: 5 }} />
+          </div>
+        </div>
+
+        {/* Stats row */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 24 }}>
+          {[
+            { label: 'Benar', value: result.correctItems, color: '#059669', bg: '#ecfdf5', border: '#6ee7b7' },
+            { label: 'Salah', value: wrongCount,          color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' },
+            { label: 'Total', value: result.totalItems,   color: C.text,   bg: C.surface2, border: C.border },
+          ].map(({ label, value, color, bg, border }) => (
+            <div
+              key={label}
+              style={{
+                background: bg,
+                border: `1.5px solid ${border}`,
+                borderRadius: 14,
+                padding: '14px 10px',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: fs(28), fontWeight: 900, color }}>{value}</div>
+              <div style={{ fontSize: fs(11), color: C.textSub, marginTop: 2 }}>{label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Actions */}
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            onClick={() => router.push('/tka')}
+            style={{
+              flex: 1,
+              background: C.surface2,
+              border: `1px solid ${C.border}`,
+              borderRadius: 12,
+              padding: '12px',
+              fontSize: fs(13),
+              fontWeight: 600,
+              color: C.text,
+              cursor: 'pointer',
+            }}
+          >
+            Kembali
+          </button>
+          <button
+            onClick={() => router.push(`/tka/tryout/${scheduleId}/review?session=${result.sessionId}`)}
+            style={{
+              flex: 2,
+              background: '#6366f1',
+              color: '#fff',
+              border: 'none',
+              borderRadius: 12,
+              padding: '12px',
+              fontSize: fs(13),
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {t.tkaViewReview}
+          </button>
+        </div>
       </div>
     );
   }
 
-  if (!item) return null;
-
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
-      {/* Left panel: question navigator */}
+
+      {/* Sidebar: question navigator */}
       {!bp.isMobile && (
         <div
           style={{
@@ -182,19 +260,20 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
             {items.map((it, idx) => {
-              const isAnswered = answers[it.id] !== undefined && answers[it.id] !== null;
-              const isCurrent = idx === currentIdx;
+              const ans = answers[it.id];
+              const isAnswered = ans !== null && ans !== undefined
+                && !(Array.isArray(ans) && (ans as unknown[]).length === 0)
+                && !(typeof ans === 'object' && !Array.isArray(ans) && Object.keys(ans as object).length === 0);
               return (
                 <button
                   key={it.id}
-                  onClick={() => setCurrentIdx(idx)}
+                  onClick={() => scrollToItem(it.id)}
                   style={{
-                    width: 28,
-                    height: 28,
+                    width: 28, height: 28,
                     borderRadius: 6,
-                    border: isCurrent ? '2px solid #6366f1' : `1px solid ${C.border}`,
-                    background: isCurrent ? '#6366f1' : isAnswered ? '#ecfdf5' : C.surface,
-                    color: isCurrent ? '#fff' : isAnswered ? '#059669' : C.textSub,
+                    border: `1px solid ${C.border}`,
+                    background: isAnswered ? '#ecfdf5' : C.surface,
+                    color: isAnswered ? '#059669' : C.textSub,
                     fontSize: fs(11),
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -208,193 +287,242 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
         </div>
       )}
 
-      {/* Main question area */}
+      {/* Main scrollable area */}
       <div style={{ flex: 1, overflowY: 'auto', padding: bp.isMobile ? '12px 10px' : '20px 24px' }}>
-        {/* Header: timer + autosave + submit */}
+
+        {/* Sticky header */}
         <div
           style={{
+            position: 'sticky', top: 0, zIndex: 10,
+            background: C.surface,
+            borderBottom: `1px solid ${C.border}`,
+            padding: '10px 0',
+            marginBottom: 20,
             display: 'flex',
             alignItems: 'center',
             gap: 12,
-            marginBottom: 20,
-            flexWrap: 'wrap',
           }}
         >
+          {/* Mobile navigator strip */}
+          {bp.isMobile && (
+            <div style={{ display: 'flex', gap: 4, overflowX: 'auto', flex: 1 }}>
+              {items.map((it, idx) => {
+                const ans = answers[it.id];
+                const isAnswered = ans !== null && ans !== undefined
+                  && !(Array.isArray(ans) && (ans as unknown[]).length === 0)
+                  && !(typeof ans === 'object' && !Array.isArray(ans) && Object.keys(ans as object).length === 0);
+                return (
+                  <button
+                    key={it.id}
+                    onClick={() => scrollToItem(it.id)}
+                    style={{
+                      width: 28, height: 28, borderRadius: 6, flexShrink: 0,
+                      border: `1px solid ${C.border}`,
+                      background: isAnswered ? '#ecfdf5' : C.surface2,
+                      color: isAnswered ? '#059669' : C.textSub,
+                      fontSize: fs(10), fontWeight: 700, cursor: 'pointer',
+                    }}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Timer */}
           <div
             style={{
-              fontSize: fs(16),
+              fontSize: fs(15),
               fontWeight: 800,
               color: timeLeft < 300 ? '#dc2626' : C.text,
+              flexShrink: 0,
             }}
           >
             ⏱ {formatTime(timeLeft)}
           </div>
-          <div style={{ flex: 1, fontSize: fs(11), color: C.textSub }}>
-            {saved ? t.tkaAutoSaved : 'Menyimpan...'}
-          </div>
-          <div style={{ fontSize: fs(12), color: C.textSub }}>
-            {currentIdx + 1}/{items.length}
-          </div>
+
+          {!bp.isMobile && (
+            <div style={{ flex: 1, fontSize: fs(12), color: C.textSub }}>
+              {answeredCount}/{items.length} dijawab · {saved ? '✓ Tersimpan' : 'Menyimpan...'}
+            </div>
+          )}
+
           <button
             onClick={() => setShowConfirm(true)}
             style={{
-              background: '#6366f1',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 8,
-              padding: '8px 16px',
-              fontSize: fs(13),
-              fontWeight: 700,
-              cursor: 'pointer',
+              background: '#6366f1', color: '#fff', border: 'none',
+              borderRadius: 8, padding: '8px 16px',
+              fontSize: fs(13), fontWeight: 700, cursor: 'pointer', flexShrink: 0,
             }}
           >
             {t.tkaSubmit}
           </button>
         </div>
 
-        {/* Mobile question grid */}
-        {bp.isMobile && (
-          <div style={{ display: 'flex', gap: 4, marginBottom: 12, overflowX: 'auto' }}>
-            {items.map((it, idx) => {
-              const isAnswered = answers[it.id] !== undefined && answers[it.id] !== null;
-              const isCurrent = idx === currentIdx;
-              return (
-                <button
-                  key={it.id}
-                  onClick={() => setCurrentIdx(idx)}
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 6,
-                    border: isCurrent ? '2px solid #6366f1' : `1px solid ${C.border}`,
-                    background: isCurrent ? '#6366f1' : isAnswered ? '#ecfdf5' : C.surface,
-                    color: isCurrent ? '#fff' : isAnswered ? '#059669' : C.textSub,
-                    fontSize: fs(10),
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                  }}
-                >
-                  {idx + 1}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {/* All questions */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          {items.map((item, idx) => {
+            const ans = answers[item.id];
+            const isTf = item.itemType === 'tf_multi';
+            const isText = item.itemType === 'short_text' || item.itemType === 'numeric';
+            const isMulti = item.itemType === 'multi';
 
-        {/* Stem */}
-        <div
-          style={{
-            background: C.surface2,
-            border: `1px solid ${C.border}`,
-            borderRadius: 12,
-            padding: '16px 20px',
-            marginBottom: 16,
-          }}
-        >
-          <div style={{ fontSize: fs(11), color: C.textSub, marginBottom: 6, fontWeight: 600 }}>
-            Soal {currentIdx + 1}
-          </div>
-          <span dangerouslySetInnerHTML={{ __html: item.stemHtml }} style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7 }} />
+            return (
+              <div
+                key={item.id}
+                ref={(el) => { itemRefs.current[item.id] = el; }}
+                style={{
+                  background: C.surface2,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 14,
+                  padding: '20px',
+                  scrollMarginTop: 70,
+                }}
+              >
+                <div style={{ fontSize: fs(11), fontWeight: 700, color: C.textSub, marginBottom: 8 }}>
+                  Soal {idx + 1}
+                </div>
+
+                <span
+                  dangerouslySetInnerHTML={{ __html: item.stemHtml }}
+                  style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7, display: 'block', marginBottom: 16 }}
+                />
+
+                {/* MC / multi */}
+                {!isTf && !isText && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {item.options.map((opt) => {
+                      const sel = isMulti
+                        ? Array.isArray(ans) && (ans as string[]).includes(opt.key)
+                        : ans === opt.key;
+                      return (
+                        <button
+                          key={opt.key}
+                          onClick={() => {
+                            if (isMulti) {
+                              const prev = Array.isArray(ans) ? (ans as string[]) : [];
+                              setAnswer(item.id, sel ? prev.filter((k) => k !== opt.key) : [...prev, opt.key]);
+                            } else {
+                              setAnswer(item.id, opt.key);
+                            }
+                          }}
+                          style={{
+                            background: sel ? '#ede9fe' : C.surface,
+                            border: `1.5px solid ${sel ? '#a78bfa' : C.border}`,
+                            borderRadius: 10,
+                            padding: '12px 16px',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                            display: 'flex',
+                            gap: 10,
+                            alignItems: 'flex-start',
+                          }}
+                        >
+                          <span style={{ fontWeight: 700, color: sel ? '#6366f1' : C.textSub, flexShrink: 0 }}>
+                            {opt.key}.
+                          </span>
+                          <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(14), color: C.text }} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* TF multi — Benar/Salah per pernyataan */}
+                {isTf && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {item.options.map((opt, oi) => {
+                      const tfAns = typeof ans === 'object' && ans !== null
+                        ? (ans as Record<string, boolean>)[String(oi + 1)]
+                        : undefined;
+                      return (
+                        <div
+                          key={opt.key}
+                          style={{
+                            background: C.surface,
+                            border: `1px solid ${C.border}`,
+                            borderRadius: 10,
+                            padding: '12px 14px',
+                            display: 'flex',
+                            gap: 10,
+                            alignItems: 'center',
+                          }}
+                        >
+                          <span
+                            dangerouslySetInnerHTML={{ __html: opt.textHtml }}
+                            style={{ flex: 1, fontSize: fs(14), color: C.text }}
+                          />
+                          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                            {(['true', 'false'] as const).map((val) => {
+                              const isVal = val === 'true';
+                              const sel = tfAns === isVal;
+                              return (
+                                <button
+                                  key={val}
+                                  onClick={() => {
+                                    const prev = typeof ans === 'object' && ans !== null
+                                      ? { ...(ans as Record<string, boolean>) }
+                                      : {};
+                                    setAnswer(item.id, { ...prev, [String(oi + 1)]: isVal });
+                                  }}
+                                  style={{
+                                    padding: '5px 12px',
+                                    borderRadius: 6,
+                                    border: `1.5px solid ${sel ? '#6366f1' : C.border}`,
+                                    background: sel ? '#ede9fe' : C.surface2,
+                                    color: sel ? '#6366f1' : C.textSub,
+                                    fontWeight: 700,
+                                    fontSize: fs(12),
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {isVal ? 'Benar' : 'Salah'}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Text / numeric */}
+                {isText && (
+                  <input
+                    type={item.itemType === 'numeric' ? 'number' : 'text'}
+                    value={typeof ans === 'string' || typeof ans === 'number' ? String(ans) : ''}
+                    onChange={(e) => setAnswer(item.id, e.target.value)}
+                    placeholder={t.typePlaceholder}
+                    style={{
+                      width: '100%',
+                      border: `1.5px solid ${C.border}`,
+                      borderRadius: 10,
+                      padding: '12px 16px',
+                      fontSize: fs(15),
+                      color: C.text,
+                      background: C.surface,
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
 
-        {/* MC options */}
-        {(item.itemType === 'mc' || item.itemType === 'multi') && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {item.options.map((opt) => {
-              const sel = item.itemType === 'multi'
-                ? Array.isArray(answers[item.id]) && (answers[item.id] as string[]).includes(opt.key)
-                : answers[item.id] === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  onClick={() => {
-                    if (item.itemType === 'multi') {
-                      const prev = Array.isArray(answers[item.id]) ? (answers[item.id] as string[]) : [];
-                      const next = sel ? prev.filter((k) => k !== opt.key) : [...prev, opt.key];
-                      setAnswer(item.id, next);
-                    } else {
-                      setAnswer(item.id, opt.key);
-                    }
-                  }}
-                  style={{
-                    background: sel ? '#ede9fe' : C.surface2,
-                    border: `1.5px solid ${sel ? '#a78bfa' : C.border}`,
-                    borderRadius: 10,
-                    padding: '12px 16px',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    display: 'flex',
-                    gap: 10,
-                    alignItems: 'flex-start',
-                  }}
-                >
-                  <span style={{ fontWeight: 700, color: sel ? '#6366f1' : C.textSub, flexShrink: 0 }}>
-                    {opt.key}.
-                  </span>
-                  <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(14), color: C.text }} />
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Text/numeric */}
-        {(item.itemType === 'short_text' || item.itemType === 'numeric') && (
-          <input
-            type={item.itemType === 'numeric' ? 'number' : 'text'}
-            value={typeof answers[item.id] === 'string' || typeof answers[item.id] === 'number'
-              ? String(answers[item.id]) : ''}
-            onChange={(e) => setAnswer(item.id, e.target.value)}
-            placeholder={t.typePlaceholder}
-            style={{
-              width: '100%',
-              border: `1.5px solid ${C.border}`,
-              borderRadius: 10,
-              padding: '12px 16px',
-              fontSize: fs(15),
-              color: C.text,
-              background: C.surface2,
-              boxSizing: 'border-box',
-            }}
-          />
-        )}
-
-        {/* Navigation */}
-        <div style={{ display: 'flex', gap: 8, marginTop: 20 }}>
+        {/* Bottom submit */}
+        <div style={{ marginTop: 32, marginBottom: 24, textAlign: 'center' }}>
           <button
-            disabled={currentIdx === 0}
-            onClick={() => setCurrentIdx((i) => i - 1)}
+            onClick={() => setShowConfirm(true)}
             style={{
-              flex: 1,
-              background: C.surface2,
-              border: `1px solid ${C.border}`,
-              borderRadius: 10,
-              padding: '10px',
-              fontSize: fs(13),
-              color: C.textSub,
-              cursor: currentIdx === 0 ? 'default' : 'pointer',
-              fontWeight: 600,
+              background: '#6366f1', color: '#fff', border: 'none',
+              borderRadius: 10, padding: '14px 40px',
+              fontSize: fs(15), fontWeight: 700, cursor: 'pointer',
             }}
           >
-            ← Sebelumnya
-          </button>
-          <button
-            disabled={currentIdx === items.length - 1}
-            onClick={() => setCurrentIdx((i) => i + 1)}
-            style={{
-              flex: 1,
-              background: C.surface2,
-              border: `1px solid ${C.border}`,
-              borderRadius: 10,
-              padding: '10px',
-              fontSize: fs(13),
-              color: C.textSub,
-              cursor: currentIdx === items.length - 1 ? 'default' : 'pointer',
-              fontWeight: 600,
-            }}
-          >
-            Berikutnya →
+            {t.tkaSubmit}
           </button>
         </div>
       </div>
@@ -403,24 +531,17 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
       {showConfirm && (
         <div
           style={{
-            position: 'fixed',
-            inset: 0,
+            position: 'fixed', inset: 0,
             background: 'rgba(0,0,0,0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
             zIndex: 1000,
           }}
           onClick={() => setShowConfirm(false)}
         >
           <div
             style={{
-              background: C.surface,
-              borderRadius: 16,
-              padding: 28,
-              maxWidth: 360,
-              width: '90%',
-              textAlign: 'center',
+              background: C.surface, borderRadius: 16, padding: 28,
+              maxWidth: 360, width: '90%', textAlign: 'center',
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -434,14 +555,8 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
               <button
                 onClick={() => setShowConfirm(false)}
                 style={{
-                  flex: 1,
-                  background: C.surface2,
-                  border: `1px solid ${C.border}`,
-                  borderRadius: 10,
-                  padding: '10px',
-                  fontSize: fs(13),
-                  color: C.text,
-                  cursor: 'pointer',
+                  flex: 1, background: C.surface2, border: `1px solid ${C.border}`,
+                  borderRadius: 10, padding: '10px', fontSize: fs(13), color: C.text, cursor: 'pointer',
                 }}
               >
                 {t.cancel}
@@ -450,15 +565,8 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
                 onClick={handleSubmit}
                 disabled={submitting}
                 style={{
-                  flex: 1,
-                  background: '#6366f1',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 10,
-                  padding: '10px',
-                  fontSize: fs(13),
-                  fontWeight: 700,
-                  cursor: 'pointer',
+                  flex: 1, background: '#6366f1', color: '#fff', border: 'none',
+                  borderRadius: 10, padding: '10px', fontSize: fs(13), fontWeight: 700, cursor: 'pointer',
                 }}
               >
                 {submitting ? '...' : 'Ya, Kirim'}
