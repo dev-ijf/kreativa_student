@@ -14,10 +14,10 @@ function buildHandler(req: NextRequest) {
   return NextAuth(authOptions);
 }
 
-export async function GET(req: NextRequest, ctx: { params: { nextauth: string[] } }) {
+export async function GET(req: NextRequest, ctx: { params: Promise<{ nextauth: string[] }> }) {
   return buildHandler(req)(req, ctx);
 }
 
-export async function POST(req: NextRequest, ctx: { params: { nextauth: string[] } }) {
+export async function POST(req: NextRequest, ctx: { params: Promise<{ nextauth: string[] }> }) {
   return buildHandler(req)(req, ctx);
 }
