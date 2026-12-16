@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { LANG_COOKIE } from '@/lib/lang-cookie';
 import { tintHex, hexToRgba as rgba, darkenHex, isLightColor } from '@/lib/color-utils';
 
 const LANGS = {
@@ -241,6 +242,8 @@ export function makeC(dark: boolean, primaryColor?: string, secondaryColor?: str
 
 interface ThemeContextValue {
   dark: boolean;
+  /** True once the user has picked a mode themselves; until then `dark` is only the app default. */
+  darkChosen: boolean;
   setDark: React.Dispatch<React.SetStateAction<boolean>>;
   lang: LangType;
   setLang: React.Dispatch<React.SetStateAction<LangType>>;
@@ -260,6 +263,12 @@ export function useApp(): ThemeContextValue {
 }
 
 const STORAGE_KEY_DARK = 'kreativa.dark';
+
+function rememberLangChoice(lang: LangType) {
+  document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
+}
+
+const STORAGE_KEY_DARK_CHOSEN = 'kreativa.dark.chosen';
 const STORAGE_KEY_LANG = 'kreativa.lang';
 const STORAGE_KEY_FONT = 'kreativa.fontScale';
 
@@ -277,17 +286,19 @@ export const FONT_SCALE_LABEL: Record<FontScale, string> = {
 };
 
 export function ThemeProvider({ children, primaryColor, secondaryColor }: { children: React.ReactNode; primaryColor?: string; secondaryColor?: string }) {
-  const [dark, setDark] = useState(true);
-  const [lang, setLang] = useState<LangType>('id');
+  const [dark, setDarkState] = useState(true);
+  const [darkChosen, setDarkChosen] = useState(false);
+  const [lang, setLangState] = useState<LangType>('id');
   const [fontScale, setFontScale] = useState<FontScale>('normal');
 
   useEffect(() => {
     try {
       const d = localStorage.getItem(STORAGE_KEY_DARK);
-      if (d === '0') setDark(false);
-      else if (d === '1') setDark(true);
+      if (d === '0') setDarkState(false);
+      else if (d === '1') setDarkState(true);
+      if (localStorage.getItem(STORAGE_KEY_DARK_CHOSEN) === '1') setDarkChosen(true);
       const l = localStorage.getItem(STORAGE_KEY_LANG);
-      if (l === 'en' || l === 'id') setLang(l);
+      if (l === 'en' || l === 'id') setLangState(l);
       const f = localStorage.getItem(STORAGE_KEY_FONT);
       if (f === 'normal' || f === 'large' || f === 'xlarge') setFontScale(f);
     } catch {
@@ -322,11 +333,38 @@ export function ThemeProvider({ children, primaryColor, secondaryColor }: { chil
     }
   }, [fontScale]);
 
+  // Every toggle in the app goes through here, so a deliberate choice is told apart from the default
+  const setDark = useCallback<React.Dispatch<React.SetStateAction<boolean>>>(value => {
+    setDarkChosen(true);
+    setDarkState(value);
+  }, []);
+
+  // Every language switch goes through here, so a deliberate choice is told apart from the default
+  const setLang = useCallback<React.Dispatch<React.SetStateAction<LangType>>>(value => {
+    setLangState(previous => {
+      const next = typeof value === 'function' ? value(previous) : value;
+      rememberLangChoice(next);
+      return next;
+    });
+  }, []);
+
+  // The login page stays light until the user picks dark themselves (html.dark.dark-chosen)
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark-chosen', darkChosen);
+    if (!darkChosen) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_DARK_CHOSEN, '1');
+    } catch {
+      // ignore
+    }
+  }, [darkChosen]);
+
   const fs = useCallback((base: number) => fz(base, fontScale), [fontScale]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
       dark,
+      darkChosen,
       setDark,
       lang,
       setLang,
@@ -336,7 +374,7 @@ export function ThemeProvider({ children, primaryColor, secondaryColor }: { chil
       t: LANGS[lang],
       C: makeC(dark, primaryColor, secondaryColor),
     }),
-    [dark, lang, fontScale, fs, primaryColor, secondaryColor]
+    [dark, darkChosen, setDark, lang, setLang, fontScale, fs, primaryColor, secondaryColor]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

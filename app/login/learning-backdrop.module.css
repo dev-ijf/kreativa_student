@@ -63,6 +63,10 @@
   font-style: italic;
   font-size: 13px;
 }
+/* Mobile strip: shrink long formulas so they stay on one line */
+.ticker { font-size: clamp(12px, 4vw, 17px); white-space: nowrap; }
+.wobble { transform-origin: 60px 60px; animation: wobble 2.8s ease-in-out infinite alternate; }
+@keyframes wobble { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 .faint { opacity: 0.45; }
 .dashed { stroke-dasharray: 3 4; }
 .solid { fill: #fff; stroke: none; }
@@ -157,7 +161,7 @@
 @keyframes blink { 50% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .grid, .sway, .electron, .pie, .caret { animation: none; }
+  .grid, .sway, .electron, .pie, .caret, .wobble { animation: none; }
   .float { animation: none; opacity: var(--o); filter: blur(var(--blur)); }
   .draw { animation: none; stroke-dashoffset: 0; }
   .afterDraw, .drawLate, .pieLabel { animation: none; opacity: 1; }

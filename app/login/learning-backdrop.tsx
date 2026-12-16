@@ -18,10 +18,10 @@ const SLOTS: Slot[] = [
   { x: 52, y: 27, depth: 0.35, dur: 25, delay: -2 },
   { x: 72, y: 39, depth: 0.55, dur: 22, delay: -17 },
   { x: 4,  y: 27, depth: 0.6,  dur: 24, delay: -9 },
-  { x: 58, y: 48, depth: 0.35, dur: 28, delay: -20 },
+  { x: 54, y: 40, depth: 0.35, dur: 28, delay: -20 },
   { x: 46, y: 64, depth: 0.4,  dur: 26, delay: -13 },
-  { x: 80, y: 56, depth: 1,    dur: 20, delay: -5 },
-  { x: 66, y: 68, depth: 0.9,  dur: 22, delay: -14 },
+  { x: 88, y: 55, depth: 1,    dur: 20, delay: -5 },
+  { x: 44, y: 74, depth: 0.9,  dur: 22, delay: -14 },
   { x: 44, y: 44, depth: 0.4,  dur: 26, delay: -8 },
 ];
 
@@ -63,8 +63,8 @@ function FloatingItem({ slot, first, items, takeNext }: {
   );
 }
 
-/** Calls `tick` every frame while the desktop layout is shown and motion is allowed. Returns cleanup. */
-function runFrames(tick: (now: number) => void): () => void {
+/** Calls `tick` every frame while its layout (desktop, or mobile) is shown and motion is allowed. Returns cleanup. */
+function runFrames(tick: (now: number) => void, mobile = false): () => void {
   const desktop = window.matchMedia('(min-width: 1024px)');
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0;
@@ -74,7 +74,7 @@ function runFrames(tick: (now: number) => void): () => void {
   };
   const sync = () => {
     cancelAnimationFrame(frame);
-    if (desktop.matches && !calm.matches) frame = requestAnimationFrame(loop);
+    if (desktop.matches !== mobile && !calm.matches) frame = requestAnimationFrame(loop);
   };
   sync();
   desktop.addEventListener('change', sync);
@@ -88,20 +88,73 @@ function runFrames(tick: (now: number) => void): () => void {
 
 const ORBIT = 'M10 60a50 18 0 1 0 100 0a50 18 0 1 0 -100 0';
 
-function Atom() {
+const ORBITS = 8;
+const circlePath = (radius: number) => `M${60 + radius} 60a${radius} ${radius} 0 1 0 ${-2 * radius} 0a${radius} ${radius} 0 1 0 ${2 * radius} 0`;
+const PLANETS = [{ orbit: 18, size: 2.4, dur: 3 }, { orbit: 32, size: 3.4, dur: 5.5 }, { orbit: 48, size: 2.8, dur: 9 }];
+
+function AtomModel() {
   return (
-    <svg className={styles.sketch} style={vars({ right: '7%', top: '15%', '--shift': 16 })} width="104" height="104" viewBox="0 0 120 120">
+    <>
       <circle className={styles.solid} cx="60" cy="60" r="5" />
-      {[0, 60, 120].map((deg, i) => (
-        <g key={deg} transform={`rotate(${deg} 60 60)`}>
-          <path className={styles.faint} d={ORBIT} />
+      {Array.from({ length: ORBITS }, (_, i) => (
+        <g key={i} transform={`rotate(${(i * 180) / ORBITS} 60 60)`}>
+          <path className={styles.faint} strokeWidth="1" d={ORBIT} />
           <circle
             className={`${styles.solid} ${styles.electron}`}
-            r="3.2"
-            style={vars({ offsetPath: `path('${ORBIT}')`, '--dur': `${3.6 + i * 0.9}s`, '--delay': `${-i * 1.3}s` })}
+            r="2.6"
+            style={vars({ offsetPath: `path('${ORBIT}')`, '--dur': `${3.2 + (i % 4) * 0.7}s`, '--delay': `${-i * 0.9}s` })}
           />
         </g>
       ))}
+    </>
+  );
+}
+
+function WaterMolecule() {
+  const letter = { fontFamily: 'inherit', fontStyle: 'normal', fontWeight: 600, fontSize: '13px' } as const;
+  return (
+    <g className={styles.wobble}>
+      <path d="M49 62L33 80M71 62L87 80" />
+      <circle cx="60" cy="50" r="17" />
+      <circle cx="26" cy="88" r="11" />
+      <circle cx="94" cy="88" r="11" />
+      <text x="60" y="55" textAnchor="middle" style={letter}>O</text>
+      <text x="26" y="93" textAnchor="middle" style={letter}>H</text>
+      <text x="94" y="93" textAnchor="middle" style={letter}>H</text>
+    </g>
+  );
+}
+
+function SolarSystem() {
+  return (
+    <>
+      <circle className={styles.solid} cx="60" cy="60" r="7" />
+      {PLANETS.map((planet, i) => (
+        <g key={planet.orbit}>
+          <path className={styles.faint} strokeWidth="1" d={circlePath(planet.orbit)} />
+          <circle
+            className={`${styles.solid} ${styles.electron}`}
+            r={planet.size}
+            style={vars({ offsetPath: `path('${circlePath(planet.orbit)}')`, '--dur': `${planet.dur}s`, '--delay': `${-i * 1.7}s` })}
+          />
+        </g>
+      ))}
+    </>
+  );
+}
+
+const SCIENCE = [AtomModel, WaterMolecule, SolarSystem];
+
+/** One spot that takes turns: atom, water molecule, solar system. */
+function ScienceCycler({ size = 124, style = { right: '6%', top: '14%', '--shift': 16 } }: { size?: number; style?: Record<string, string | number> }) {
+  const [index, setIndex] = useState(0);
+  const Model = SCIENCE[index % SCIENCE.length];
+  return (
+    <svg className={styles.sketch} style={vars({ ...style, '--cycle': '9s' })} width={size} height={size} viewBox="0 0 120 120">
+      {/* Orbiting dots loop too and their events bubble: only count this group's own cycle */}
+      <g className={styles.fadeCycle} onAnimationIteration={e => { if (e.target === e.currentTarget) setIndex(i => i + 1); }}>
+        <Model />
+      </g>
     </svg>
   );
 }
@@ -301,8 +354,9 @@ function projectSolid(solid: Solid, spin: number): string {
   return d;
 }
 
-function SolidCycler({ start, phase, speed, locale, className, style }: {
+function SolidCycler({ start, phase, speed, locale, className, style, size = 1, mobile = false }: {
   start: number; phase: number; speed: number; locale: 'id' | 'en'; className?: string; style: Record<string, string | number>;
+  size?: number; mobile?: boolean;
 }) {
   const [index, setIndex] = useState(start);
   const solid = SOLIDS[index % SOLIDS.length];
@@ -310,19 +364,98 @@ function SolidCycler({ start, phase, speed, locale, className, style }: {
 
   useEffect(() => runFrames(now => {
     wire.current?.setAttribute('d', projectSolid(solid, (now / 1000) * speed));
-  }), [solid, speed]);
+  }, mobile), [solid, speed, mobile]);
 
   return (
     <svg
       className={`${styles.sketch} ${className ?? ''}`}
       style={vars({ ...style, '--cycle': '9s', '--phase': `${phase}s` })}
-      width="132"
-      height="134"
+      width={132 * size}
+      height={134 * size}
       viewBox="0 0 120 122"
     >
       <g className={styles.fadeCycle} onAnimationIteration={() => setIndex(i => i + 1)}>
         <path ref={wire} strokeWidth="1.2" d={projectSolid(solid, 0.6)} />
         <text className={styles.shapeName} x="60" y="116" textAnchor="middle">{solid.name[locale]}</text>
+      </g>
+    </svg>
+  );
+}
+
+// ── Motion: a rolling ball showing constant velocity, acceleration and deceleration ──
+const TRACK = { x0: 26, x1: 234, y: 58, r: 9, ghosts: 7 };
+const MOTIONS: {
+  name: { id: string; en: string };
+  formula: string;
+  dir: 1 | -1;
+  pos: (u: number) => number; // 0..1 along the track
+  vel: (u: number) => number; // 0..1 of top speed
+}[] = [
+  { name: { id: 'Kecepatan tetap', en: 'Constant velocity' }, formula: 'v = s / t', dir: 1, pos: u => u, vel: () => 0.55 },
+  { name: { id: 'Percepatan', en: 'Acceleration' }, formula: 'a = Δv / Δt', dir: -1, pos: u => u * u, vel: u => u },
+  { name: { id: 'Perlambatan', en: 'Deceleration' }, formula: 'v = v₀ − at', dir: 1, pos: u => 2 * u - u * u, vel: u => 1 - u },
+];
+
+function motionFrame(motion: (typeof MOTIONS)[number], u: number) {
+  const place = (v: number) => {
+    const along = motion.pos(v);
+    return TRACK.x0 + (motion.dir === 1 ? along : 1 - along) * (TRACK.x1 - TRACK.x0);
+  };
+  const x = place(u);
+  const tip = x + motion.dir * (TRACK.r + 6 + 34 * motion.vel(u));
+  const cy = TRACK.y - TRACK.r;
+  return {
+    x,
+    spin: ((x - TRACK.x0) / TRACK.r) * (180 / Math.PI),
+    // Velocity vector: longer means faster
+    arrow: `M${(x + motion.dir * (TRACK.r + 3)).toFixed(1)} ${cy}H${tip.toFixed(1)}m${-5 * motion.dir} -4l${5 * motion.dir} 4l${-5 * motion.dir} 4`,
+    // Positions at equal time steps: even spacing = constant speed, widening = speeding up
+    ghosts: Array.from({ length: TRACK.ghosts }, (_, k) => {
+      const at = k / (TRACK.ghosts - 1);
+      return { x: place(at).toFixed(1), on: at < u - 0.02 };
+    }),
+  };
+}
+
+function Motion({ locale }: { locale: 'id' | 'en' }) {
+  const [index, setIndex] = useState(0);
+  const motion = MOTIONS[index % MOTIONS.length];
+  const ball = useRef<SVGGElement>(null);
+  const arrow = useRef<SVGPathElement>(null);
+  const ghosts = useRef<SVGGElement>(null);
+  const still = motionFrame(motion, 0.6);
+  const cy = TRACK.y - TRACK.r;
+
+  useEffect(() => {
+    let started = 0;
+    return runFrames(now => {
+      started ||= now;
+      // Wait for the fade-in, then travel for 4.4s of the 7s cycle
+      const f = motionFrame(motion, Math.min(1, Math.max(0, (now - started - 700) / 4400)));
+      ball.current?.setAttribute('transform', `translate(${f.x.toFixed(1)} ${cy}) rotate(${f.spin.toFixed(1)})`);
+      arrow.current?.setAttribute('d', f.arrow);
+      f.ghosts.forEach((g, k) => {
+        const dot = ghosts.current?.children[k];
+        dot?.setAttribute('cx', g.x);
+        dot?.setAttribute('opacity', g.on ? '0.45' : '0');
+      });
+    });
+  }, [motion, cy]);
+
+  return (
+    <svg className={styles.sketch} style={vars({ right: '3%', top: '63%', '--shift': 18, '--cycle': '7s' })} width="260" height="96" viewBox="0 0 260 96">
+      <g className={styles.fadeCycle} onAnimationIteration={() => setIndex(i => i + 1)}>
+        <path className={styles.faint} d={`M14 ${TRACK.y}H246${Array.from({ length: 11 }, (_, i) => `M${14 + i * 23.2} ${TRACK.y}v5`).join('')}`} />
+        <g ref={ghosts} className={styles.solid}>
+          {still.ghosts.map((g, k) => <circle key={k} cx={g.x} cy={cy} r="2.2" opacity={g.on ? 0.45 : 0} />)}
+        </g>
+        <path ref={arrow} d={still.arrow} />
+        <g ref={ball} transform={`translate(${still.x.toFixed(1)} ${cy}) rotate(${still.spin.toFixed(1)})`}>
+          <circle r={TRACK.r} />
+          <path d={`M${-TRACK.r} 0H${TRACK.r}M0 ${-TRACK.r}V${TRACK.r}`} className={styles.faint} />
+        </g>
+        <text x="14" y="18">{motion.formula}</text>
+        <text className={styles.shapeName} x="130" y="88" textAnchor="middle">{motion.name[locale]}</text>
       </g>
     </svg>
   );
@@ -352,7 +485,18 @@ function helix(turn: number) {
 const nodeSize = (depth: number) => (2.6 + depth * 1.1).toFixed(2);
 const nodeAlpha = (depth: number) => (0.6 + depth * 0.4).toFixed(2);
 
+// Spots the helix visits in turn: it fades out, moves, then fades back in
+const DNA_SPOTS = [
+  { left: '90%', top: '31%', rotate: '14deg' },
+  { left: '45%', top: '10%', rotate: '-18deg' },
+  { left: '19%', top: '20%', rotate: '10deg' },
+  { left: '66%', top: '40%', rotate: '-12deg' },
+  { left: '33%', top: '36%', rotate: '22deg' },
+  { left: '80%', top: '6%', rotate: '-8deg' },
+];
+
 function Dna() {
+  const [spot, setSpot] = useState(0);
   const strandA = useRef<SVGPathElement>(null);
   const strandB = useRef<SVGPathElement>(null);
   const rungs = useRef<SVGPathElement>(null);
@@ -379,7 +523,8 @@ function Dna() {
   }), []);
 
   return (
-    <svg className={styles.sketch} style={vars({ right: '3%', top: '31%', rotate: '14deg', '--shift': 20 })} width="74" height="250" viewBox="0 0 80 270">
+    <svg className={styles.sketch} style={vars({ ...DNA_SPOTS[spot % DNA_SPOTS.length], '--shift': 20, '--cycle': '11s' })} width="74" height="250" viewBox="0 0 80 270">
+      <g className={styles.fadeCycle} onAnimationIteration={() => setSpot(n => n + 1)}>
       <path ref={rungs} className={styles.faint} d={still.rungs} />
       <path ref={strandA} strokeWidth="1.8" d={still.a} />
       <path ref={strandB} strokeWidth="1.8" d={still.b} />
@@ -390,6 +535,7 @@ function Dna() {
         ])}
       </g>
       <text className={styles.shapeName} x="40" y="262" textAnchor="middle">DNA</text>
+      </g>
     </svg>
   );
 }
@@ -435,15 +581,39 @@ export function LearningBackdrop({ items, level, locale }: { items: BackdropItem
       {SLOTS.map((slot, i) => (
         <FloatingItem key={i} slot={slot} first={i} items={items} takeNext={takeNext} />
       ))}
-      <Atom />
+      <ScienceCycler />
       <ShapeCycler start={0} phase={0} locale={locale} style={{ left: '3%', top: '57%', '--shift': 12 }} />
-      <ShapeCycler start={4} phase={-3.5} locale={locale} style={{ right: '9%', top: '66%', '--shift': 18 }} />
+      <ShapeCycler start={4} phase={-3.5} locale={locale} className="max-xl:hidden" style={{ left: '60%', top: '46%', '--shift': 18 }} />
       <ShapeCycler start={8} phase={-7} locale={locale} className="max-xl:hidden" style={{ left: '13%', top: '40%', '--shift': 8 }} />
       <SolidCycler start={0} phase={0} speed={0.7} locale={locale} style={{ left: '26%', top: '61%', '--shift': 22 }} />
       <SolidCycler start={5} phase={-4.5} speed={-0.55} locale={locale} className="max-xl:hidden" style={{ right: '22%', top: '17%', '--shift': 14 }} />
       <Dna />
+      <Motion locale={locale} />
       <Phasor />
       {level === 'basic' && <FractionPie />}
+    </div>
+  );
+}
+
+/** Mobile strip above the typed quote: a spinning solid, one formula or term at a time, and the science models. */
+export function MobileFormulas({ items, locale }: { items: BackdropItem[]; locale: 'id' | 'en' }) {
+  const [index, setIndex] = useState(0);
+  const item = items[index % items.length];
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none relative z-10 mt-4 h-[72px] w-full max-w-sm text-white lg:hidden [@media(max-height:720px)]:hidden"
+      style={vars({ '--px': 0, '--py': 0, '--cycle': '5s' })}
+    >
+      <SolidCycler start={2} phase={-2} speed={0.8} locale={locale} size={0.52} mobile style={{ left: 0, top: 0 }} />
+      <div className="absolute inset-x-[76px] inset-y-0 flex items-center justify-center overflow-hidden">
+        <div className={styles.fadeCycle} onAnimationIteration={() => setIndex(i => i + 1)}>
+          {item.kind === 'math'
+            ? <span className={styles.ticker} dangerouslySetInnerHTML={{ __html: item.html }} />
+            : <span className={styles.term}>{item.text}</span>}
+        </div>
+      </div>
+      <ScienceCycler size={62} style={{ right: 0, top: 4 }} />
     </div>
   );
 }

@@ -18,7 +18,7 @@ export function LocalTenantSwitch({ active }: { active: LocalTenant }) {
     <div
       role="group"
       aria-label="Pilih sekolah (localhost)"
-      className="fixed top-4 left-1/2 z-50 -translate-x-1/2 flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1 shadow-md"
+      className="fixed top-4 left-1/2 max-lg:left-4 max-lg:translate-x-0 z-50 -translate-x-1/2 flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1 shadow-md"
     >
       <span className="px-2 text-xs text-[#64748B]">localhost</span>
       {(Object.keys(LOCAL_TENANTS) as LocalTenant[]).map(tenant => (

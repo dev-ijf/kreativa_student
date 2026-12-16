@@ -9,6 +9,7 @@ export interface LoginCopy {
   googleHint: string;
   useCredentials: string;
   back: string;
+  language: string;
   darkMode: string;
   lightMode: string;
   password: string;
@@ -31,6 +32,7 @@ export const LOGIN_COPY: Record<LoginLocale, LoginCopy> = {
     googleHint: 'Sign in automatically with a student or parent account',
     useCredentials: 'Sign in with username & password',
     back: 'Back',
+    language: 'Ganti ke Bahasa Indonesia',
     darkMode: 'Switch to dark mode',
     lightMode: 'Switch to light mode',
     password: 'Password',
@@ -51,6 +53,7 @@ export const LOGIN_COPY: Record<LoginLocale, LoginCopy> = {
     googleHint: 'Masuk otomatis dengan akun siswa atau orang tua',
     useCredentials: 'Masuk dengan username & password',
     back: 'Kembali',
+    language: 'Switch to English',
     darkMode: 'Ganti ke mode gelap',
     lightMode: 'Ganti ke mode terang',
     password: 'Password',

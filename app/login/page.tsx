@@ -1,11 +1,13 @@
 import { Suspense } from 'react';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import katex from 'katex';
+import { LANG_COOKIE } from '@/lib/lang-cookie';
 import { getLocalTenant, getPortalTheme } from '@/lib/portal-theme-server';
 import { BACKDROP_CONTENT } from './backdrop-content';
 import { LOGIN_COPY, type LoginLocale } from './copy';
 import { LocalTenantSwitch } from './local-tenant-switch';
-import { LearningBackdrop, type BackdropItem } from './learning-backdrop';
+import { LangToggle } from './lang-toggle';
+import { LearningBackdrop, MobileFormulas, type BackdropItem } from './learning-backdrop';
 import { LoginForm } from './login-form';
 import { ThemeToggle } from './theme-toggle';
 import { TypedQuotes } from './typed-quotes';
@@ -33,13 +35,17 @@ export default async function LoginPage() {
   const theme = await getPortalTheme(host);
   const localTenant = await getLocalTenant(host);
   const isTalenta = localTenant ? localTenant === 'talenta' : host.toLowerCase().includes('talentajuara');
-  const locale: LoginLocale = isTalenta ? 'id' : 'en';
+  // Default language follows the school (Talenta: Indonesian, Kreativa: English) until the user picks one
+  const chosenLang = (await cookies()).get(LANG_COOKIE)?.value;
+  const locale: LoginLocale =
+    chosenLang === 'id' || chosenLang === 'en' ? chosenLang : isTalenta ? 'id' : 'en';
   const t = LOGIN_COPY[locale];
 
   // Formulas and terms interleaved (two formulas, then a term) for the floating backdrop
   const content = BACKDROP_CONTENT[locale];
   const backdropItems: BackdropItem[] = [];
-  content.formulas.forEach((tex, i) => {
+  // Formula level follows the school, not the chosen language
+  BACKDROP_CONTENT[isTalenta ? 'id' : 'en'].formulas.forEach((tex, i) => {
     backdropItems.push({ kind: 'math', html: katex.renderToString(tex, { output: 'html', throwOnError: false }) });
     const term = content.terms[(i - 1) / 2];
     if (i % 2 === 1 && term) backdropItems.push({ kind: 'term', text: term });
@@ -50,7 +56,7 @@ export default async function LoginPage() {
   return (
     <div
       lang={locale}
-      className="min-h-screen flex bg-[var(--login-bg)] transition-colors duration-500 [--login-bg:var(--school)] [--login-tint:var(--school-tint)] [html.dark_&]:[--login-bg:var(--school-dark)] [html.dark_&]:[--login-tint:var(--school-tint-dark)]"
+      className="min-h-screen flex bg-[var(--login-bg)] transition-colors duration-500 [--login-bg:var(--school)] [--login-tint:var(--school-tint)] [html.dark.dark-chosen_&]:[--login-bg:var(--school-dark)] [html.dark.dark-chosen_&]:[--login-tint:var(--school-tint-dark)]"
       style={{
         '--school': school,
         '--school-dark': `color-mix(in srgb, ${school} 24%, #070a14)`,
@@ -62,6 +68,7 @@ export default async function LoginPage() {
 
       {/* Login panel: full width on mobile, phone-sized (390px) on desktop */}
       <div className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-6 py-12 lg:w-[390px] lg:shrink-0">
+        <LangToggle locale={locale} label={t.language} />
         <ThemeToggle labels={{ dark: t.darkMode, light: t.lightMode }} />
 
         {/* Decorative circles */}
@@ -93,6 +100,9 @@ export default async function LoginPage() {
           </div>
         </div>
 
+        <MobileFormulas items={backdropItems} locale={locale} />
+        <TypedQuotes quotes={content.quotes} placement="panel" />
+
         <Copyright className="text-white/60 text-xs text-center mt-8 relative z-10" />
       </div>
 
@@ -110,8 +120,8 @@ export default async function LoginPage() {
               'linear-gradient(to right, var(--login-bg) 0%, color-mix(in srgb, var(--login-bg) 60%, transparent) 10%, color-mix(in srgb, var(--login-bg) 20%, transparent) 22%, transparent 36%)',
           }}
         />
-        <LearningBackdrop items={backdropItems} level={locale === 'id' ? 'basic' : 'advanced'} locale={locale} />
-        <TypedQuotes quotes={content.quotes} />
+        <LearningBackdrop items={backdropItems} level={isTalenta ? 'basic' : 'advanced'} locale={locale} />
+        <TypedQuotes quotes={content.quotes} placement="photo" />
       </div>
     </div>
   );
