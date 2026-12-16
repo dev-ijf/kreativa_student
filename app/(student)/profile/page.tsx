@@ -204,12 +204,12 @@ export default function ProfilePage() {
               >
                 {LEVEL_ICON[overallLabel]} {overallLabelLocalized}
               </Badge>
-              {me && (
+              {me !== null && (
                 <Badge
                   bg={dark ? 'rgba(255,255,255,.07)' : hexToRgba(primaryColor, 0.08)}
                   color={dark ? 'rgba(255,255,255,.6)' : C.textSub}
                 >
-                  {t.rankLabel} #{me.rank}
+                  {t.rankLabel} #{(me as MeRank).rank}
                 </Badge>
               )}
               <Badge bg={dark ? 'rgba(245,158,11,.2)' : C.amberLight} color={dark ? '#FCD34D' : C.amber}>
