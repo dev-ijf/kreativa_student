@@ -617,18 +617,34 @@ export function Sidebar() {
         {/* User footer */}
         <div style={{ padding: 12, borderTop: `1px solid ${nc.border}` }}>
           <div style={{ padding: collapsed ? '12px 4px 4px' : 12, borderRadius: 16, background: 'rgba(0,0,0,0.2)' }}>
-            <div
-              title={collapsed ? fullName : undefined}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: collapsed ? 'center' : undefined, gap: 12 }}
+            <NavRoute
+              href="/profile"
+              label={`${t.profile}: ${fullName}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: collapsed ? 'center' : undefined,
+                gap: 12,
+                width: '100%',
+                minHeight: 36,
+                padding: 0,
+                borderRadius: 8,
+                background: 'transparent',
+                color: nc.text,
+                fontFamily: 'inherit',
+                textAlign: 'left',
+              }}
             >
               <Av ini={ini} size={32} bg={nc.avBg} fgColor={nc.avFg} />
               {!collapsed && (
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: fs(13), fontWeight: 600, ...ELLIPSIS }}>{fullName}</div>
-                  <div style={{ fontSize: fs(11), color: nc.muted, ...ELLIPSIS }}>{session?.user?.email ?? ''}</div>
-                </div>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: fs(13), fontWeight: 600, ...ELLIPSIS }}>{fullName}</span>
+                  <span style={{ display: 'block', fontSize: fs(11), color: nc.muted, ...ELLIPSIS }}>
+                    {session?.user?.email ?? ''}
+                  </span>
+                </span>
               )}
-            </div>
+            </NavRoute>
 
             {!collapsed && (
               <div style={{ display: 'flex', gap: 6, margin: '10px 0 6px' }}>
