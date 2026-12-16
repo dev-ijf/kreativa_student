@@ -10,6 +10,7 @@ import { cycleFontScale, FONT_SCALE_LABEL } from '@/lib/theme';
 import { usePortalTheme } from '@/lib/portal-theme';
 import { isLightColor } from '@/lib/color-utils';
 import { Av, ConfirmDialog } from '@/components/ui';
+import { MenuSearch } from '@/components/layout/MenuSearch';
 import { BrandImg } from '@/components/ui/BrandImg';
 import { useSession, signOut } from 'next-auth/react';
 import {
@@ -21,6 +22,7 @@ import {
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
+  Search,
   Target,
   Trophy,
   UserRound,
@@ -423,6 +425,7 @@ export function Sidebar() {
   const ini = (fullName.split(' ').map((s) => s[0]).slice(0, 2).join('') || 'S').toUpperCase();
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [logoutOpen, setLogoutOpen] = React.useState(false);
+  const [searchOpen, setSearchOpen] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
   const handleConfirmLogout = async () => {
@@ -537,20 +540,46 @@ export function Sidebar() {
 
         {/* Menus of the active module */}
         <nav style={{ flex: 1, minHeight: 0, padding: '0 12px 16px', overflowY: 'auto' }}>
-          {!collapsed && (
-            <div
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: collapsed ? 'center' : 'space-between',
+              padding: collapsed ? '2px 0' : '2px 6px 2px 12px',
+            }}
+          >
+            {!collapsed && (
+              <span
+                style={{
+                  fontSize: fs(10),
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  color: nc.muted,
+                }}
+              >
+                Menu
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label={t.searchMenu}
+              aria-haspopup="dialog"
+              title={t.searchMenu}
               style={{
-                padding: '8px 12px',
-                fontSize: fs(10),
-                fontWeight: 700,
-                letterSpacing: '0.1em',
-                textTransform: 'uppercase',
-                color: nc.muted,
+                display: 'flex',
+                padding: 7,
+                border: 'none',
+                borderRadius: 8,
+                background: 'transparent',
+                color: nc.text,
+                cursor: 'pointer',
               }}
             >
-              Menu
-            </div>
-          )}
+              <Search size={14} />
+            </button>
+          </div>
           {activeModule.menus.map((m) => {
             const active = m.href === activeHref;
             return (
@@ -645,6 +674,13 @@ export function Sidebar() {
           </div>
         </div>
       </aside>
+
+      {searchOpen && (
+        <MenuSearch
+          items={modules.flatMap((m) => m.menus.map((menu) => ({ ...menu, moduleName: m.name })))}
+          onClose={() => setSearchOpen(false)}
+        />
+      )}
 
       <ConfirmDialog
         open={logoutOpen}

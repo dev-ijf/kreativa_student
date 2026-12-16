@@ -2,14 +2,16 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
+import { TryoutTrendChart } from '@/components/ui/TryoutTrendChart';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useApp, type ColorTokens } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCachedFetch } from '@/hooks/useCachedFetch';
 import { usePortalTheme } from '@/lib/portal-theme';
-import { darkenHex, isLightColor } from '@/lib/color-utils';
+import { darkenHex, isLightColor, tintHex } from '@/lib/color-utils';
 
 const TARGET_PCT = 90;
+const TREND_LIMIT = 8;
 
 interface TkaMeData {
   enrolled: boolean;
@@ -38,7 +40,7 @@ interface TkaMapData {
 }
 
 interface TryoutHistoryData {
-  sessions: { scorePct: number | null }[];
+  sessions: { sessionId: string; blueprintName: string; startedAt: string; scorePct: number | null }[];
 }
 
 function WeekCard({
@@ -167,7 +169,31 @@ export default function TkaMapPage() {
 
   // Sessions come newest first; unfinished ones have no score yet
   const lastScore = historyData?.sessions?.find((s) => s.scorePct !== null)?.scorePct ?? null;
+  const trend = (historyData?.sessions ?? [])
+    .flatMap((s) =>
+      s.scorePct === null
+        ? []
+        : [{
+            id: s.sessionId,
+            name: s.blueprintName,
+            score: s.scorePct,
+            // The database stores UTC without an offset
+            date: new Date(`${s.startedAt.replace(' ', 'T')}Z`).toLocaleDateString(tx.dateLocale, { day: 'numeric', month: 'short' }),
+          }]
+    )
+    .slice(0, TREND_LIMIT)
+    .reverse();
   const targetReached = lastScore !== null && lastScore >= TARGET_PCT;
+
+  const panelStyle: React.CSSProperties = {
+    background: C.surface,
+    border: `1px solid ${C.border}`,
+    borderRadius: 16,
+    padding: bp.isMobile ? 16 : 20,
+    display: 'flex',
+    flexDirection: 'column',
+  };
+  const panelTitle: React.CSSProperties = { fontSize: fs(18), fontWeight: 700, color: C.text, margin: 0 };
 
   const stats = [
     { label: tx.totalXp, value: String(meData.xp ?? 0) },
@@ -263,44 +289,74 @@ export default function TkaMapPage() {
         </div>
       </div>
 
-      {/* Latest try out score against the target */}
+      {/* Where the latest try out stands, and how the scores have moved */}
       <div
         style={{
-          background: C.surface,
-          border: `1px solid ${C.border}`,
-          borderRadius: 16,
-          padding: bp.isMobile ? 16 : 20,
+          display: 'grid',
+          gridTemplateColumns: bp.isMobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))',
+          gap: bp.isMobile ? 12 : 16,
           marginBottom: 24,
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 10 }}>
-          <h2 style={{ fontSize: fs(18), fontWeight: 700, color: C.text, margin: 0 }}>{tx.towardTarget(TARGET_PCT)}</h2>
-          {lastScore !== null && (
-            <span style={{ fontSize: fs(18), fontWeight: 800, color: targetReached ? C.green : C.brand }}>
-              {Math.floor(lastScore)}%
-            </span>
-          )}
-        </div>
-        <div style={{ position: 'relative', height: 10, background: C.border, borderRadius: 5 }}>
-          <div
-            style={{
-              height: '100%',
-              width: `${Math.min(100, lastScore ?? 0)}%`,
-              background: targetReached ? C.green : C.brand,
-              borderRadius: 5,
-              transition: 'width 0.5s ease',
-            }}
-          />
-          <div
-            aria-hidden
-            style={{ position: 'absolute', top: -3, bottom: -3, left: `${TARGET_PCT}%`, width: 2, background: C.text }}
-          />
-        </div>
-        {historyData && (
-          <div style={{ fontSize: fs(14), color: C.textSub, marginTop: 10 }}>
-            {lastScore === null ? tx.noScoreYet : targetReached ? tx.targetReached : tx.lastTryoutScore}
+        <section style={panelStyle}>
+          <h2 style={panelTitle}>{tx.towardTarget(TARGET_PCT)}</h2>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', marginTop: 12 }}>
+            <div
+              style={{
+                fontSize: fs(40),
+                fontWeight: 800,
+                lineHeight: 1.1,
+                color: lastScore === null ? C.textSub : targetReached ? C.green : dark ? C.text : C.brand,
+              }}
+            >
+              {lastScore === null ? '–' : `${Math.floor(lastScore)}%`}
+            </div>
+            <div style={{ position: 'relative', height: 10, background: C.border, borderRadius: 5, margin: '12px 0 10px' }}>
+              <div
+                style={{
+                  height: '100%',
+                  width: `${Math.min(100, lastScore ?? 0)}%`,
+                  background: targetReached ? C.green : C.brand,
+                  borderRadius: 5,
+                  transition: 'width 0.5s ease',
+                }}
+              />
+              <div
+                aria-hidden
+                style={{ position: 'absolute', top: -3, bottom: -3, left: `${TARGET_PCT}%`, width: 2, background: C.text }}
+              />
+            </div>
+            {historyData && (
+              <div style={{ fontSize: fs(15), color: C.textSub }}>
+                {lastScore === null
+                  ? tx.noScoreYet
+                  : targetReached
+                    ? tx.targetReached
+                    : tx.pointsToGo(TARGET_PCT - Math.floor(lastScore))}
+              </div>
+            )}
           </div>
-        )}
+        </section>
+
+        <section style={panelStyle}>
+          <h2 style={panelTitle}>{tx.scoreTrend}</h2>
+          <div style={{ minHeight: 132, marginTop: 12, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            {/* A line needs at least two scores */}
+            {trend.length >= 2 ? (
+              <TryoutTrendChart
+                points={trend}
+                target={TARGET_PCT}
+                targetLabel="Target"
+                color={dark ? tintHex(accent, 0.55) : accent}
+                label={tx.scoreTrend}
+              />
+            ) : (
+              historyData && (
+                <div style={{ textAlign: 'center', fontSize: fs(15), color: C.textSub }}>{tx.trendEmpty}</div>
+              )
+            )}
+          </div>
+        </section>
       </div>
 
       {/* Level map */}

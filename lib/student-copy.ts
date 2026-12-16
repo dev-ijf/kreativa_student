@@ -17,7 +17,7 @@ const id = {
   correctAnswer: 'Jawaban benar',
   showSolution: 'Lihat pembahasan', hideSolution: 'Sembunyikan pembahasan',
   loading: 'Memuat...',
-  tryoutHistory: 'Riwayat Tryout',
+  tryoutHistory: 'Riwayat',
 
   // Error page
   errorGeneric: 'Terjadi kesalahan', errorRetry: 'Terjadi kesalahan. Coba lagi.', tryAgain: 'Coba lagi',
@@ -39,9 +39,10 @@ const id = {
   totalXp: 'Total XP', studyStreak: 'Belajar beruntun',
   levelMap: 'Peta level',
   towardTarget: (pct: number) => `Menuju target ${pct}%`,
-  lastTryoutScore: 'Nilai try out terakhirmu. Garis tegak adalah target.',
-  noScoreYet: 'Nilaimu muncul di sini setelah try out pertama. Garis tegak adalah target.',
-  targetReached: 'Target tercapai di try out terakhir!',
+  pointsToGo: (n: number) => `Kurang ${n}% lagi`,
+  noScoreYet: 'Nilaimu muncul setelah try out pertama',
+  targetReached: 'Target tercapai!',
+  scoreTrend: 'Perkembangan nilai', trendEmpty: 'Grafik muncul setelah 2 try out',
   sets: 'set', days: 'hari',
   diagnosticDesc: 'Ikuti tes awal untuk menemukan area yang perlu diperkuat',
 
@@ -94,7 +95,7 @@ const en: typeof id = {
   correctAnswer: 'Correct answer',
   showSolution: 'Show solution', hideSolution: 'Hide solution',
   loading: 'Loading...',
-  tryoutHistory: 'Try Out History',
+  tryoutHistory: 'History',
 
   errorGeneric: 'Something went wrong', errorRetry: 'Something went wrong. Please try again.', tryAgain: 'Try again',
 
@@ -113,9 +114,10 @@ const en: typeof id = {
   totalXp: 'Total XP', studyStreak: 'Study streak',
   levelMap: 'Level map',
   towardTarget: pct => `Toward the ${pct}% target`,
-  lastTryoutScore: 'Your latest try out score. The vertical line is the target.',
-  noScoreYet: 'Your score appears here after your first try out. The vertical line is the target.',
-  targetReached: 'You reached the target in your latest try out!',
+  pointsToGo: n => `${n}% to go`,
+  noScoreYet: 'Your score appears after your first try out',
+  targetReached: 'Target reached!',
+  scoreTrend: 'Score progress', trendEmpty: 'The chart appears after 2 try outs',
   sets: 'sets', days: 'days',
   diagnosticDesc: 'Take an initial test to find the areas you need to strengthen',
 

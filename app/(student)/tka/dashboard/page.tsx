@@ -105,19 +105,18 @@ function SkillGroupCard({
         border: `1px solid ${C.border}`,
         borderRadius: 12,
         padding: '12px',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
       <div
-        title={group.name}
         style={{
           fontSize: fs(14),
           fontWeight: 700,
           color: C.text,
           marginBottom: 10,
           lineHeight: 1.3,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
+          flex: 1, // keeps the bars in a row aligned when only some names wrap
         }}
       >
         {group.name}
@@ -153,9 +152,6 @@ export default function DashboardPage() {
   const { primaryColor, secondaryColor } = usePortalTheme();
 
   const avColor = isLightColor(primaryColor) ? (secondaryColor || '#4B3FD8') : primaryColor;
-  const heroDark = darkenHex(primaryColor, 0.22);
-  const heroMid = darkenHex(primaryColor, 0.38);
-  const heroAccent = hexToRgba(primaryColor, 0.12);
 
   const fullName = authSession?.user?.fullName || authSession?.user?.name || tx.student;
   const ini = initials(fullName);
@@ -190,27 +186,10 @@ export default function DashboardPage() {
       {/* HERO BAND */}
       <div
         style={{
-          background: dark
-            ? `linear-gradient(135deg,${heroDark} 0%,${heroMid} 50%,${heroDark} 100%)`
-            : C.surface,
-          borderBottom: dark ? 'none' : `1px solid ${C.border}`,
-          padding: bp.isMobile ? '20px 14px' : '28px 28px',
-          position: 'relative',
-          overflow: 'hidden',
+          // No fill of its own, so the header blends into the page background
+          padding: bp.isMobile ? '20px 14px 8px' : `${p}px ${p}px 4px`,
         }}
       >
-        {dark && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              backgroundImage: `radial-gradient(circle,${heroAccent} 1px,transparent 1px)`,
-              backgroundSize: '24px 24px',
-              pointerEvents: 'none',
-            }}
-          />
-        )}
-
         <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           {/* Avatar + name */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -230,12 +209,12 @@ export default function DashboardPage() {
                   height: 14,
                   borderRadius: '50%',
                   background: '#34D399',
-                  border: `2px solid ${dark ? heroMid : C.surface}`,
+                  border: `2px solid ${C.bg}`,
                 }}
               />
             </div>
             <div>
-              <div style={{ fontSize: fs(14), color: dark ? 'rgba(255,255,255,.4)' : C.textMuted, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 2 }}>
+              <div style={{ fontSize: fs(14), color: C.textSub, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 2 }}>
                 {meData?.programName ?? 'Misi 90: TKA'}
               </div>
               <div style={{ fontSize: bp.isMobile ? 19 : 24, fontWeight: 800, color: dark ? '#fff' : C.text }}>
@@ -244,8 +223,8 @@ export default function DashboardPage() {
               <div style={{ display: 'flex', gap: 5, marginTop: 4, flexWrap: 'wrap' }}>
                 {meEntry && (
                   <Badge
-                    bg={dark ? 'rgba(255,255,255,.08)' : hexToRgba(primaryColor, 0.08)}
-                    color={dark ? 'rgba(255,255,255,.6)' : C.textSub}
+                    bg={C.surface2}
+                    color={C.textSub}
                   >
                     🏆 #{meEntry.rank}
                   </Badge>
@@ -263,8 +242,8 @@ export default function DashboardPage() {
           {meData?.enrolled && (
             <div
               style={{
-                background: dark ? 'rgba(255,255,255,.05)' : hexToRgba(primaryColor, 0.06),
-                border: `1px solid ${dark ? 'rgba(255,255,255,.1)' : C.border}`,
+                background: C.surface,
+                border: `1px solid ${C.border}`,
                 borderRadius: 12,
                 padding: bp.isMobile ? '10px 14px' : '14px 20px',
                 minWidth: bp.isMobile ? 160 : 200,
@@ -416,7 +395,7 @@ export default function DashboardPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: bp.isMobile ? '1fr' : 'minmax(0, 1fr) 270px',
+            gridTemplateColumns: bp.isMobile ? '1fr' : `minmax(0, 1fr) ${bp.isDesktop ? 360 : 280}px`,
             gap: bp.isMobile ? 12 : 16,
             alignItems: 'start',
           }}
@@ -451,8 +430,8 @@ export default function DashboardPage() {
           {/* Mini leaderboard */}
           <div
             style={{
-              background: dark ? `linear-gradient(135deg,${darkenHex(primaryColor, 0.22)},${darkenHex(primaryColor, 0.38)})` : C.surface,
-              border: `1px solid ${dark ? 'rgba(255,255,255,.07)' : C.border}`,
+              background: C.surface,
+              border: `1px solid ${C.border}`,
               borderRadius: 16,
               padding: bp.isMobile ? 14 : 20,
             }}
@@ -514,7 +493,7 @@ export default function DashboardPage() {
                 <span style={{ flex: 1, fontSize: fs(15), color: dark ? 'rgba(255,255,255,.55)' : C.textSub }}>
                   {tx.you}
                 </span>
-                <span style={{ fontSize: fs(15), fontWeight: 800, color: C.brand }}>{meEntry.xp} XP</span>
+                <span style={{ fontSize: fs(15), fontWeight: 800, color: dark ? C.text : C.brand }}>{meEntry.xp} XP</span>
               </div>
             )}
             {top3.length === 0 && (
