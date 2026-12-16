@@ -69,7 +69,7 @@ export async function POST(
     const values = responseRows
       .map(
         (_: unknown, i: number) =>
-          `($${i * 9 + 1}, $${i * 9 + 2}, $${i * 9 + 3}, $${i * 9 + 4}::jsonb, $${i * 9 + 5}, $${i * 9 + 6}, $${i * 9 + 7}, $${i * 9 + 8}, now())`
+          `($${i * 8 + 1}, $${i * 8 + 2}, $${i * 8 + 3}, $${i * 8 + 4}::jsonb, $${i * 8 + 5}, $${i * 8 + 6}, $${i * 8 + 7}, $${i * 8 + 8}, now())`
       )
       .join(', ');
     const flatParams = responseRows.flatMap((r: { session_id: string; item_id: string; sort_order: number; answer_json: string | null; is_correct: boolean | null; points: number | null; max_points: number; response_ms: number | null }) => [
