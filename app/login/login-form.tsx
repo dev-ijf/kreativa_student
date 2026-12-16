@@ -89,10 +89,11 @@ export function LoginForm({ variant }: LoginFormProps) {
       return;
     }
     if (res.error) {
-      setError(ERROR_MESSAGES[res.error] ?? ERROR_MESSAGES.default);
+      setError(ERROR_MESSAGES[res.error] ?? `Login gagal (${res.error})`);
+    } else if (res.ok) {
+      window.location.replace('/dashboard');
     } else {
-      // Let NextAuth handle redirect by doing a full navigation to callbackUrl
-      window.location.replace(res.url ?? '/dashboard');
+      setError(`Login gagal (status: ${res.status})`);
     }
   };
 
