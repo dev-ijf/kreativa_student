@@ -17,18 +17,22 @@ interface ClassRow {
   level_name: string | null;
 }
 
-interface SubjectStatRow {
-  subject_id: number;
-  name_en: string;
-  name_id: string;
-  mastery: number | null;
+interface EnrollmentRow {
+  enrollment_id: number;
+  program_id: number;
+  subject_name_en: string | null;
+  subject_name_id: string | null;
+  xp_total: number;
+}
+
+interface TopicRow {
+  avg_accuracy: string | null;
 }
 
 interface StatsRow {
-  total_tests: number | null;
-  total_score: number | null;
-  total_q_answered: number | null;
-  best_streak: number | null;
+  total_sessions: string;
+  total_answered: string;
+  avg_score: string | null;
 }
 
 export async function GET(req: NextRequest) {
@@ -71,68 +75,50 @@ export async function GET(req: NextRequest) {
     const className = classRows[0]?.class_name ?? null;
     const levelName = classRows[0]?.level_name ?? null;
 
-    const subjectRows = await query<SubjectStatRow>(
-      `SELECT
-         sub.id AS subject_id,
-         sub.name_en,
-         COALESCE(sub.name_id, sub.name_en) AS name_id,
-         (
-           SELECT t.mastery_level
-           FROM academic_adaptive_tests t
-           WHERE t.student_id = $1 AND t.subject_id = sub.id AND t.ended_at IS NOT NULL
-           ORDER BY t.ended_at DESC
-           LIMIT 1
-         ) AS mastery
-       FROM academic_subjects sub
-       ORDER BY sub.id ASC
-       LIMIT 50`,
+    // Same active enrollment as /api/tka/me and /api/tka/mastery
+    const enrollmentRows = await query<EnrollmentRow>(
+      `SELECT e.id AS enrollment_id, e.program_id, e.xp_total,
+              sub.name_en AS subject_name_en, sub.name_id AS subject_name_id
+       FROM tka_enrollments e
+       JOIN tka_programs p ON p.id = e.program_id
+       LEFT JOIN academic_subjects sub ON sub.id = p.subject_id
+       WHERE e.student_id = $1 AND e.status = 'active'
+       ORDER BY e.created_at DESC
+       LIMIT 1`,
       [studentId]
     );
+    const enrollment = enrollmentRows[0] ?? null;
 
-    const statsRows = await query<StatsRow>(
-      `SELECT
-         COUNT(t.id) FILTER (WHERE t.ended_at IS NOT NULL) AS total_tests,
-         COALESCE(SUM(t.score), 0) AS total_score,
-         (
-           SELECT COUNT(*)::int
-           FROM student_correct_answers sca
-           WHERE sca.student_id = $1
-         ) AS total_q_answered,
-         COALESCE(MAX(t.streak_max), 0) AS best_streak
-       FROM academic_adaptive_tests t
-       WHERE t.student_id = $1`,
-      [studentId]
-    );
-    const sRow = statsRows[0] ?? {
-      total_tests: 0,
-      total_score: 0,
-      total_q_answered: 0,
-      best_streak: 0,
-    };
-    const totalTests = Number(sRow.total_tests ?? 0);
-    const totalScore = Number(sRow.total_score ?? 0);
-    const avgScore = totalTests > 0 ? Math.round(totalScore / totalTests) : 0;
+    const [topicRows, statsRows] = enrollment
+      ? await Promise.all([
+          query<TopicRow>(
+            `SELECT AVG(m.window_accuracy) AS avg_accuracy
+             FROM tka_skill_groups sg
+             JOIN tka_skills sk ON sk.skill_group_id = sg.id
+             LEFT JOIN tka_mastery m ON m.skill_id = sk.id AND m.enrollment_id = $1
+             WHERE sg.program_id = $2
+               AND sg.code IS DISTINCT FROM 'BELUM_DIPETAKAN'
+             GROUP BY sg.id`,
+            [enrollment.enrollment_id, enrollment.program_id]
+          ),
+          query<StatsRow>(
+            `SELECT COUNT(id) AS total_sessions,
+                    COALESCE(SUM(answered_items), 0) AS total_answered,
+                    AVG(score_pct) AS avg_score
+             FROM tka_sessions
+             WHERE enrollment_id = $1 AND status = 'submitted'`,
+            [enrollment.enrollment_id]
+          ),
+        ])
+      : [[], []];
 
-    const subjects = subjectRows.map((r) => {
-      const mastery = Number(r.mastery ?? 0);
-      return {
-        id: Number(r.subject_id),
-        name: r.name_id,
-        nameEn: r.name_en,
-        nameId: r.name_id,
-        mastery,
-        theta: mastery,
-      };
-    });
-    const subjectsWithData = subjects.filter((s) => s.mastery > 0);
+    // Average of the practised topics, same as the dashboard; null before the first practice
+    const practised = topicRows.flatMap((r) => (r.avg_accuracy !== null ? [Number(r.avg_accuracy)] : []));
     const ovr =
-      subjectsWithData.length > 0
-        ? Math.round(
-            (subjectsWithData.reduce((acc, s) => acc + s.mastery, 0) /
-              subjectsWithData.length) *
-              100
-          )
-        : 0;
+      practised.length > 0
+        ? Math.round((practised.reduce((sum, a) => sum + a, 0) / practised.length) * 100)
+        : null;
+    const stats = statsRows[0];
 
     return NextResponse.json({
       student: {
@@ -145,13 +131,17 @@ export async function GET(req: NextRequest) {
         className,
         levelName,
       },
-      subjects,
+      subject: enrollment
+        ? {
+            nameEn: (enrollment.subject_name_en ?? enrollment.subject_name_id ?? '').trim(),
+            nameId: (enrollment.subject_name_id ?? enrollment.subject_name_en ?? '').trim(),
+          }
+        : null,
       stats: {
-        totalTests,
-        totalScore,
-        totalQAnswered: Number(sRow.total_q_answered ?? 0),
-        bestStreak: Number(sRow.best_streak ?? 0),
-        avgScore,
+        totalSessions: Number(stats?.total_sessions ?? 0),
+        totalAnswered: Number(stats?.total_answered ?? 0),
+        avgScore: stats?.avg_score != null ? Math.round(Number(stats.avg_score)) : null,
+        xp: Number(enrollment?.xp_total ?? 0),
         ovr,
       },
     });

@@ -101,14 +101,7 @@ export default function TryoutHistoryPage() {
   );
 
   return (
-    <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 32px', maxWidth: 760, margin: '0 auto' }}>
-      <button
-        onClick={() => router.push('/tka')}
-        style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(15), marginBottom: 20 }}
-      >
-        ← {tx.backToMap}
-      </button>
-
+    <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 32px', width: '100%', maxWidth: 760, margin: '0 auto' }}>
       <h1 style={{ fontSize: fs(24), fontWeight: 900, color: C.text, marginBottom: 4 }}>
         {tx.tryoutHistory}
       </h1>
@@ -117,7 +110,7 @@ export default function TryoutHistoryPage() {
       </p>
 
       {/* Summary stats */}
-      {!loading && sessions.length > 0 && (
+      {(loading || sessions.length > 0) && (
         <div
           style={{
             display: 'grid',
@@ -142,7 +135,7 @@ export default function TryoutHistoryPage() {
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: fs(24), fontWeight: 900, color }}>{value}</div>
+              <div style={{ fontSize: fs(24), fontWeight: 900, color }}>{loading ? '–' : value}</div>
               <div style={{ fontSize: fs(13), color: C.textSub, marginTop: 2 }}>{label}</div>
             </div>
           ))}
@@ -151,9 +144,9 @@ export default function TryoutHistoryPage() {
 
       {/* Filter */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-        <FilterBtn val="all"         label={`${tx.all} (${sessions.length})`} />
-        <FilterBtn val="submitted"   label={`${tx.finished} (${submittedCount})`} />
-        <FilterBtn val="in_progress" label={`${tx.unfinished} (${inProgressCount})`} />
+        <FilterBtn val="all"         label={`${tx.all} (${loading ? '–' : sessions.length})`} />
+        <FilterBtn val="submitted"   label={`${tx.finished} (${loading ? '–' : submittedCount})`} />
+        <FilterBtn val="in_progress" label={`${tx.unfinished} (${loading ? '–' : inProgressCount})`} />
       </div>
 
       {/* List */}

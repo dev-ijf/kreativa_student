@@ -45,6 +45,7 @@ export async function GET(req: NextRequest) {
      JOIN tka_skills sk ON sk.skill_group_id = sg.id
      LEFT JOIN tka_mastery m ON m.skill_id = sk.id AND m.enrollment_id = $1
      WHERE sg.program_id = $2
+       AND sg.code IS DISTINCT FROM 'BELUM_DIPETAKAN'
      GROUP BY sg.id, sg.name, sg.sort_order
      ORDER BY sg.sort_order`,
     [enrollment_id, program_id]
