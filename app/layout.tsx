@@ -25,6 +25,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+// Runs before the first paint, so a saved dark mode does not flash white on reload. Keys match lib/theme.tsx.
+const DARK_MODE_SCRIPT = `try{if(localStorage.getItem('kreativa.dark')==='1'&&localStorage.getItem('kreativa.dark.chosen')==='1')document.documentElement.classList.add('dark')}catch(e){}`;
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -35,7 +38,10 @@ export default async function RootLayout({
   const [portalTheme, lang] = await Promise.all([getPortalTheme(host), resolveLang(host)]);
 
   return (
-    <html lang={lang} className={sourceSans.variable}>
+    <html lang={lang} className={sourceSans.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: DARK_MODE_SCRIPT }} />
+      </head>
       <body
         style={{
           margin: 0,

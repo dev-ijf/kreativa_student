@@ -101,7 +101,7 @@ export default function TryoutHistoryPage() {
   );
 
   return (
-    <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 32px', width: '100%', maxWidth: 760, margin: '0 auto' }}>
+    <div style={{ padding: bp.isMobile ? '12px 10px 24px' : '24px 32px', width: '100%', maxWidth: 760, margin: '0 auto' }}>
       <h1 style={{ fontSize: fs(24), fontWeight: 900, color: C.text, marginBottom: 4 }}>
         {tx.tryoutHistory}
       </h1>

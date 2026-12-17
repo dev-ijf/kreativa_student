@@ -4,9 +4,7 @@ import { useApp } from '@/lib/theme';
 
 /** Uses the app-wide dark mode (lib/theme.tsx), so the choice carries over after sign-in. */
 export function ThemeToggle({ labels }: { labels: { dark: string; light: string } }) {
-  const { dark: appDark, darkChosen, setDark } = useApp();
-  // Login defaults to light: the app's dark default only counts once the user has chosen it
-  const dark = appDark && darkChosen;
+  const { dark, setDark } = useApp();
   const toggle = () => setDark(!dark);
 
   return (

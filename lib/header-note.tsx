@@ -1,0 +1,15 @@
+'use client';
+
+import { createContext, useContext, useEffect } from 'react';
+
+/** Setter owned by ClientShell, which draws the mobile top bar. */
+export const HeaderNoteContext = createContext<(note: string | null) => void>(() => {});
+
+/** Shows a page's own detail (e.g. the dates of a TKA week) in the mobile top bar while the page is open. */
+export function useHeaderNote(note: string | null | undefined) {
+  const setNote = useContext(HeaderNoteContext);
+  useEffect(() => {
+    setNote(note || null);
+    return () => setNote(null);
+  }, [note, setNote]);
+}

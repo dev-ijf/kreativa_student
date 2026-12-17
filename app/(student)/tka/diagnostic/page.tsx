@@ -174,7 +174,7 @@ export default function TkaDiagnosticPage() {
   if (!item) return null;
 
   return (
-    <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 24px', maxWidth: 680, margin: '0 auto' }}>
+    <div style={{ padding: bp.isMobile ? '12px 10px 24px' : '24px 24px', maxWidth: 680, margin: '0 auto' }}>
       {/* Header */}
       <div style={{ marginBottom: 16 }}>
         <h1 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>

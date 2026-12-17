@@ -2,6 +2,7 @@
 
 import React, { useState, use } from 'react';
 import { useRouter } from 'next/navigation';
+import { useHeaderNote } from '@/lib/header-note';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useApp, type Dictionary } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -11,11 +12,11 @@ import { useCachedFetch } from '@/hooks/useCachedFetch';
 type Tab = 'goals' | 'schedule' | 'lessons' | 'examples' | 'practice' | 'tryout';
 
 const TABS: { key: Tab; labelKey: string }[] = [
+  { key: 'practice', labelKey: 'tkaPractice' },
   { key: 'goals', labelKey: 'tkaGoals' },
   { key: 'schedule', labelKey: 'tkaSchedule' },
   { key: 'lessons', labelKey: 'tkaLesson' },
   { key: 'examples', labelKey: 'tkaExample' },
-  { key: 'practice', labelKey: 'tkaPractice' },
   { key: 'tryout', labelKey: 'tkaTryout' },
 ];
 
@@ -60,7 +61,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
   const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<Tab>('goals');
+  const [activeTab, setActiveTab] = useState<Tab>('practice');
   const [expandedExample, setExpandedExample] = useState<number | null>(null);
 
   const { data, loading } = useCachedFetch<{
@@ -97,6 +98,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
       sessionStatus: string | null;
     }[];
   }>(`/api/tka/weeks/${weekNo}`);
+  useHeaderNote(data?.week.datesLabel);
 
   if (loading) {
     return (
@@ -117,26 +119,28 @@ export default function WeekDetailPage({ params }: { params: Promise<{ weekNo: s
   const { week, lessons, examples, practiceSets, tryouts } = data;
 
   return (
-    <div style={{ padding: bp.isMobile ? '12px 10px' : '32px 32px', maxWidth: bp.isDesktop ? 1100 : 800, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
-      {/* Back + header */}
-      <button
-        onClick={() => router.push('/tka')}
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          color: C.textSub,
-          fontSize: fs(15),
-          marginBottom: 12,
-          padding: 0,
-        }}
-      >
-        {t.backBtn}
-      </button>
-      <h1 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
-        {tx.weekNo(week.weekNo)}: {week.title}
+    <div style={{ padding: bp.isMobile ? '12px 10px 24px' : '32px 32px', maxWidth: bp.isDesktop ? 1100 : 800, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+      {/* Back + header. On mobile the top bar already has the back button, the week number and the dates */}
+      {!bp.isMobile && (
+        <button
+          onClick={() => router.push('/tka')}
+          style={{
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            color: C.textSub,
+            fontSize: fs(15),
+            marginBottom: 12,
+            padding: 0,
+          }}
+        >
+          {t.backBtn}
+        </button>
+      )}
+      <h1 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, margin: bp.isMobile ? '0 0 12px' : '0 0 4px' }}>
+        {bp.isMobile ? week.title : `${tx.weekNo(week.weekNo)}: ${week.title}`}
       </h1>
-      {week.datesLabel && (
+      {!bp.isMobile && week.datesLabel && (
         <div style={{ fontSize: fs(14), color: C.textSub, marginBottom: 16 }}>{week.datesLabel}</div>
       )}
 
