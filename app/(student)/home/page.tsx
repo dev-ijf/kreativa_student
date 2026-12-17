@@ -4,10 +4,10 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { ChevronRight, Flame, LayoutGrid, Play, TrendingDown, TrendingUp, Trophy, UserRound, Zap } from 'lucide-react';
+import { ChevronRight, Flame, LayoutGrid, Play, TrendingDown, TrendingUp, Trophy, X, Zap } from 'lucide-react';
 import { useApp } from '@/lib/theme';
 import { useAppModules, type AppModule } from '@/lib/app-modules';
-import { motivationFor } from '@/lib/motivation';
+import { TypedMotivation } from '@/components/ui/TypedMotivation';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCachedFetch } from '@/hooks/useCachedFetch';
@@ -174,6 +174,11 @@ export default function HomePage() {
     </button>
   );
 
+  const moduleIcons = modules.map((m) => {
+    const { href } = m;
+    return moduleIcon(m, href ? () => go(href) : undefined);
+  });
+
   const stats = [
     { Icon: Zap, label: tx.totalXp, value: me?.xp != null ? number(me.xp) : '–' },
     { Icon: Trophy, label: tx.leaderboard, value: me?.lbPosition != null ? `#${me.lbPosition}` : '–' },
@@ -200,10 +205,11 @@ export default function HomePage() {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: fs(wide ? 16 : 14), minHeight: '1.5em', color: 'rgba(255,255,255,.85)' }}>{greeting && `${greeting},`}</div>
             <h1 style={{ fontSize: fs(wide ? 32 : 24), fontWeight: 800, lineHeight: 1.2, margin: 0 }}>{firstName}</h1>
-            {/* Two lines reserved on phones, so the stats stay put when the text appears */}
-            <p style={{ fontSize: fs(15), lineHeight: 1.4, minHeight: wide ? '1.4em' : '2.8em', margin: '6px 0 0', color: 'rgba(255,255,255,.9)' }}>
-              {hour !== null && motivationFor(new Date(), lang)}
-            </p>
+            {/* Two lines reserved, so the stats stay put when a longer line comes up */}
+            <TypedMotivation
+              lang={lang}
+              style={{ fontSize: fs(15), lineHeight: 1.4, minHeight: '2.8em', margin: '6px 0 0', color: 'rgba(255,255,255,.9)' }}
+            />
           </div>
           <div style={{ flex: wide ? '0 1 460px' : undefined, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: wide ? 12 : 8 }}>
             {stats.map(({ Icon, label, value }) => (
@@ -219,10 +225,7 @@ export default function HomePage() {
 
       <section style={{ ...card, padding: '20px 10px 16px' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, alignItems: 'start' }}>
-          {modules.map((m) => {
-            const { href } = m;
-            return moduleIcon(m, href ? () => go(href) : undefined);
-          })}
+          {moduleIcons}
           {moduleIcon({ id: 'more', name: tx.more, Icon: LayoutGrid, accent: '#64748b' }, () => setMoreOpen(true))}
         </div>
       </section>
@@ -313,43 +316,33 @@ export default function HomePage() {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={tx.more}
+            aria-label={tx.allModules}
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
               background: C.surface,
               maxWidth: wide ? 420 : undefined,
+              maxHeight: '85dvh',
+              overflowY: 'auto',
               borderRadius: wide ? 20 : '20px 20px 0 0',
               padding: '18px 16px calc(24px + env(safe-area-inset-bottom))',
             }}
           >
-            <div style={{ fontSize: fs(17), fontWeight: 800, color: C.text, marginBottom: 12 }}>{tx.more}</div>
-            <button
-              type="button"
-              autoFocus
-              disabled={busy}
-              onClick={() => go('/profile')}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: '12px 14px',
-                background: C.surface2,
-                border: `1px solid ${C.border}`,
-                borderRadius: 12,
-                color: C.text,
-                fontSize: fs(15),
-                fontWeight: 600,
-                textAlign: 'left',
-                cursor: 'pointer',
-              }}
-            >
-              <UserRound size={20} aria-hidden />
-              <span style={{ flex: 1 }}>{t.profile}</span>
-              <ChevronRight size={18} color={C.textSub} aria-hidden />
-            </button>
-            <p style={{ margin: '14px 2px 0', fontSize: fs(13), color: C.textSub }}>{tx.moreModulesSoon}</p>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+              <span style={{ fontSize: fs(17), fontWeight: 800, color: C.text }}>{tx.allModules}</span>
+              <button
+                type="button"
+                autoFocus
+                aria-label={tx.close}
+                onClick={() => setMoreOpen(false)}
+                style={{ width: 36, height: 36, borderRadius: '50%', border: 'none', background: C.surface2, color: C.textSub, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <X size={18} aria-hidden />
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '20px 8px', alignItems: 'start' }}>
+              {moduleIcons}
+            </div>
           </div>
         </div>,
         document.body

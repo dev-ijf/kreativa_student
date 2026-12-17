@@ -599,7 +599,8 @@ export function Sidebar() {
               <Search size={14} />
             </button>
           </div>
-          {activeModule.menus.map((m) => {
+          {/* The profile opens from the user block below; it stays in the list for the menu search and the phone title */}
+          {activeModule.menus.filter((m) => m.href !== '/profile').map((m) => {
             const active = m.href === activeHref;
             return (
               <NavRoute

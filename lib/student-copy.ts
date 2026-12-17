@@ -63,7 +63,7 @@ const id = {
   continueLearning: 'Lanjut belajar', setsDone: (done: number, all: number) => `${done} dari ${all} latihan selesai`,
   latestTryout: 'Try out terakhir', tryoutsTaken: (n: number) => `dari ${n} try out`, topStudents: 'Peringkat teratas',
   mainPage: 'Halaman utama', accountMenu: 'Menu akun',
-  comingSoon: 'Segera', more: 'Lainnya', moreModulesSoon: 'Modul lain akan muncul di sini.',
+  comingSoon: 'Segera', more: 'Lainnya', allModules: 'Semua Modul', close: 'Tutup',
 
   // Display settings in the avatar menu
   displayMode: 'Mode', lightMode: 'Terang', darkMode: 'Gelap',
@@ -179,7 +179,7 @@ const en: typeof id = {
   continueLearning: 'Continue learning', setsDone: (done, all) => `${done} of ${all} practice sets done`,
   latestTryout: 'Latest try out', tryoutsTaken: n => `of ${n} ${n === 1 ? 'try out' : 'try outs'}`, topStudents: 'Top students',
   mainPage: 'Main page', accountMenu: 'Account menu',
-  comingSoon: 'Soon', more: 'More', moreModulesSoon: 'More modules will appear here.',
+  comingSoon: 'Soon', more: 'More', allModules: 'All Modules', close: 'Close',
 
   displayMode: 'Mode', lightMode: 'Light', darkMode: 'Dark',
   textSize: 'Text size', textSizeName: { normal: 'Normal', large: 'Large', xlarge: 'Extra large' },
