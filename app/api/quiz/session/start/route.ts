@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    // Without a stage the student practises their own. Another stage comes from "Pilih Mapel Lain".
+    // Without a stage the student practises their own. The subject list sends a stage only for another school level.
     const myStage = stageOf(cls.grade_number);
     const stage = parseStage(body.stage) ?? myStage;
     const isOtherStage = stage !== myStage;

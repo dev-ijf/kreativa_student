@@ -118,7 +118,7 @@ export default function QuizSessionPage() {
     const n = parseInt(String(v ?? ''), 10);
     return Number.isFinite(n) ? n : NaN;
   }, [params]);
-  // Set when the subject was chosen under "Pilih Mapel Lain"
+  // Set when the chosen subject is from another school level
   const stage = useSearchParams().get('stage');
 
   const [phase, setPhase] = useState<Phase>('loading');

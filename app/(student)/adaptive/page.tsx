@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BookOpen, BrainCircuit, Play } from 'lucide-react';
 import { Badge, Btn, MasteryBar } from '@/components/ui';
@@ -25,6 +25,10 @@ interface SubjectInfo {
   recentTests: { date: string; score: number; mastery: number }[];
 }
 
+type Filter = 'all' | 'tried' | 'untried';
+
+const isTried = (s: SubjectInfo) => (s.recentTests ?? []).length > 0;
+
 export default function AdaptivePracticePage() {
   const { C, t, lang, fs, dark } = useApp();
   const tx = useStudentCopy();
@@ -36,8 +40,19 @@ export default function AdaptivePracticePage() {
     '/api/subjects',
     { staleMs: 0 }
   );
-  const subjects = data?.subjects ?? [];
-  const others = data?.others ?? [];
+  const [filter, setFilter] = useState<Filter>('all');
+  // The student's own school level comes first, then the other levels
+  const items = [
+    ...(data?.subjects ?? []).map((subject) => ({ subject, isOther: false })),
+    ...(data?.others ?? []).map((subject) => ({ subject, isOther: true })),
+  ];
+  const triedCount = items.filter((i) => isTried(i.subject)).length;
+  const visible = items.filter((i) => filter === 'all' || isTried(i.subject) === (filter === 'tried'));
+  const filters: { value: Filter; label: string; count: number }[] = [
+    { value: 'all', label: tx.all, count: items.length },
+    { value: 'tried', label: tx.tried, count: triedCount },
+    { value: 'untried', label: tx.untried, count: items.length - triedCount },
+  ];
 
   const open = (id: number, stage?: string) => {
     const href = stage ? `/adaptive/${id}?stage=${stage}` : `/adaptive/${id}`;
@@ -58,7 +73,7 @@ export default function AdaptivePracticePage() {
     const meta = getSubjectMeta(s.name);
     const pct = masteryToPct(s.theta);
     const recent = s.recentTests ?? [];
-    const started = recent.length > 0;
+    const started = isTried(s);
     return (
       <section
         key={`${s.id}-${s.stage ?? ''}`}
@@ -109,6 +124,9 @@ export default function AdaptivePracticePage() {
         {s.otherGrade != null && s.langs?.length === 1 && tx.questionLang[s.langs[0]] && (
           <div style={{ fontSize: fs(13), color: C.textSub, margin: '-4px 0 12px' }}>{tx.questionLang[s.langs[0]]}</div>
         )}
+        {isOther && (
+          <div style={{ fontSize: fs(13), color: C.textSub, margin: '-4px 0 12px' }}>{tx.otherStageNote}</div>
+        )}
 
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: fs(14), color: C.textSub }}>
           <span>{t.masteryLabel}</span>
@@ -141,18 +159,6 @@ export default function AdaptivePracticePage() {
       </section>
     );
   };
-
-  const grid = (list: SubjectInfo[], isOther = false) => (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: `repeat(auto-fill, minmax(${bp.isMobile ? '100%' : '300px'}, 1fr))`,
-        gap: bp.isMobile ? 12 : 14,
-      }}
-    >
-      {list.map((s) => subjectCard(s, isOther))}
-    </div>
-  );
 
   return (
     <div
@@ -191,26 +197,66 @@ export default function AdaptivePracticePage() {
         </div>
       </section>
 
-      {subjects.length > 0 && (
-        <p style={{ fontSize: fs(15), fontWeight: 700, color: C.text, margin: '0 0 12px' }}>{tx.chooseToStart}</p>
+      {items.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            margin: '0 0 12px',
+          }}
+        >
+          <h2 id="subject-list-title" style={{ fontSize: fs(15), fontWeight: 700, color: C.text, margin: 0 }}>{tx.chooseToStart}</h2>
+          <div role="group" aria-labelledby="subject-list-title" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {filters.map((f) => {
+              const active = filter === f.value;
+              return (
+                <button
+                  key={f.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter(f.value)}
+                  style={{
+                    minHeight: 40,
+                    padding: '0 12px',
+                    borderRadius: 20,
+                    border: `1px solid ${active ? C.brand : C.border}`,
+                    background: active ? C.brandLight : C.surface,
+                    color: active ? (dark ? C.text : C.brand) : C.textSub,
+                    fontSize: fs(13),
+                    fontWeight: 700,
+                    fontFamily: 'inherit',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {f.label} ({f.count})
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {loading && !data ? (
         <div style={{ padding: 32, textAlign: 'center', color: C.textSub }}>{tx.loading}</div>
       ) : !data && error ? (
         notice(tx.errorGeneric, undefined, <Btn ghost sm onClick={refetch}>{tx.tryAgain}</Btn>)
-      ) : subjects.length === 0 ? (
+      ) : items.length === 0 ? (
         notice(tx.noSubjectsTitle, data?.hasClass === false ? tx.noClassDesc : tx.noSubjectsDesc)
+      ) : visible.length === 0 ? (
+        notice(filter === 'tried' ? tx.noTried : tx.noUntried)
       ) : (
-        grid(subjects)
-      )}
-
-      {others.length > 0 && (
-        <section style={{ marginTop: 28 }}>
-          <h2 style={{ fontSize: fs(15), fontWeight: 700, color: C.text, margin: '0 0 2px' }}>{tx.otherSubjects}</h2>
-          <p style={{ fontSize: fs(14), color: C.textSub, margin: '0 0 12px' }}>{tx.otherSubjectsDesc}</p>
-          {grid(others, true)}
-        </section>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(auto-fill, minmax(${bp.isMobile ? '100%' : '300px'}, 1fr))`,
+            gap: bp.isMobile ? 12 : 14,
+          }}
+        >
+          {visible.map((i) => subjectCard(i.subject, i.isOther))}
+        </div>
       )}
     </div>
   );
