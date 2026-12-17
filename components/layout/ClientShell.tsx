@@ -4,6 +4,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useBackGuard } from '@/hooks/useBackGuard';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { allowUnload, useUnloadWarning } from '@/hooks/useUnloadWarning';
 import { Sidebar, TopNav, BottomNav, MobileTopBar } from '@/components/layout/Navs';
 import { ConfirmDialog } from '@/components/ui';
 import { HeaderNoteContext, LeaveSessionContext, UnfinishedWarningContext } from '@/lib/header-note';
@@ -50,6 +51,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     else if (go) go();
     else router.back();
   };
+  useUnloadWarning(sessionActive);
   const leaveNow = useBackGuard(sessionActive, pathname, () => setLeaving({}), '/tka', router.push);
 
   const pageContent = (
@@ -152,6 +154,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
           onCancel={() => setLeaving(null)}
           onConfirm={() => {
             setLeaving(null);
+            allowUnload();
             (leaving?.go ?? leaveNow)();
           }}
         />

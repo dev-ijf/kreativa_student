@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { usePathname } from 'next/navigation';
+import { allowUnload } from '@/hooks/useUnloadWarning';
 import { UnfinishedWarningContext } from '@/lib/header-note';
 import { useNavPending, useOpenPage } from '@/lib/nav-pending';
 import { openExternalModule, useAppModules } from '@/lib/app-modules';
@@ -444,6 +445,7 @@ export function Sidebar() {
   const handleConfirmLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
+    allowUnload();
     await signOut({ callbackUrl: '/login' });
   };
 
@@ -972,6 +974,7 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
         }}
         onConfirm={() => {
           setLoggingOut(true);
+          allowUnload();
           void signOut({ callbackUrl: '/login' });
         }}
       />
