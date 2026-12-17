@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useHeaderNote } from '@/lib/header-note';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -185,6 +186,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
   };
 
   const answeredCount = Object.values(answers).filter(isAnswered).length;
+  useHeaderNote(!loading && !result ? `${answeredCount}/${items.length} ${tx.answered}` : null);
 
   if (loading) {
     return (
@@ -292,7 +294,8 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
   }
 
   return (
-    <div style={{ display: 'flex', height: bp.isMobile ? 'calc(100dvh - 80px - env(safe-area-inset-bottom))' : '100vh', overflow: 'hidden' }}>
+    // On mobile the top bar takes 56px
+    <div style={{ display: 'flex', height: bp.isMobile ? 'calc(100dvh - 56px)' : '100vh', overflow: 'hidden' }}>
 
       {/* Sidebar: question navigator */}
       {!bp.isMobile && (
@@ -578,7 +581,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
         <div
           role="alert"
           style={{
-            position: 'fixed', left: 16, right: 16, bottom: bp.isMobile ? 88 : 20, zIndex: 900,
+            position: 'fixed', left: 16, right: 16, bottom: 'calc(20px + env(safe-area-inset-bottom))', zIndex: 900,
             maxWidth: 520, margin: '0 auto',
             background: `linear-gradient(${C.redLight}, ${C.redLight}), ${C.surface}`, color: C.red, border: `1px solid ${C.red}`,
             borderRadius: 10, padding: '12px 16px',

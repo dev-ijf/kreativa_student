@@ -85,6 +85,11 @@ const id = {
   submitTitle: 'Kirim Jawaban?',
   submitDesc: (done: number, all: number) => `${done} dari ${all} soal dijawab. Pastikan sudah memeriksa semua jawaban.`,
   submitYes: 'Ya, Kirim',
+  leavePracticeTitle: 'Keluar dari latihan?',
+  leavePracticeDesc: 'Latihan ini belum selesai. Kalau keluar sekarang, kamu harus mulai lagi dari soal pertama.',
+  leaveTryoutTitle: 'Keluar dari try out?',
+  leaveTryoutDesc: 'Jawabanmu tersimpan dan bisa dilanjutkan nanti, tetapi waktu tetap berjalan.',
+  leaveYes: 'Ya, Keluar',
 
   // Review and history
   reviewUnavailable: 'Pembahasan belum tersedia.', finalScore: 'Skor Akhir', all: 'Semua',
@@ -198,6 +203,11 @@ const en: typeof id = {
   submitTitle: 'Submit your answers?',
   submitDesc: (done, all) => `${done} of ${all} questions answered. Make sure you have checked all your answers.`,
   submitYes: 'Yes, Submit',
+  leavePracticeTitle: 'Leave this practice?',
+  leavePracticeDesc: 'You have not finished this practice. If you leave now, you will have to start again from the first question.',
+  leaveTryoutTitle: 'Leave this try out?',
+  leaveTryoutDesc: 'Your answers are saved and you can continue later, but the timer keeps running.',
+  leaveYes: 'Yes, Leave',
 
   reviewUnavailable: 'The review is not available yet.', finalScore: 'Final Score', all: 'All',
   shouldBe: 'should be', yourAnswer: 'Your answer', stepNo: n => `Step ${n}`,

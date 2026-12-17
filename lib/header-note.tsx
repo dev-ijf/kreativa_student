@@ -13,3 +13,6 @@ export function useHeaderNote(note: string | null | undefined) {
     return () => setNote(null);
   }, [note, setNote]);
 }
+
+/** Goes back from a TKA practice or try out. ClientShell asks for confirmation first while it is unfinished. */
+export const LeaveSessionContext = createContext<() => void>(() => {});

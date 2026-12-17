@@ -986,9 +986,12 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
 }
 
 export function MobileTopBar({
+  heading: ownHeading,
   title,
   onBack,
 }: {
+  /** Replaces the module or menu name on the first line. */
+  heading?: string;
   title?: string;
   /** Set on a detail page: a back button replaces the logo, and the heading names the menu. */
   onBack?: () => void;
@@ -1005,7 +1008,7 @@ export function MobileTopBar({
   const menuRoute = activeRoute(pathname, current.menus.map((m) => m.href));
   const isHome = pathname === '/home';
   const menuLabel = current.menus.find((m) => m.href === menuRoute)?.label;
-  const heading = isHome ? APP_NAME[tenant] : onBack && menuLabel ? menuLabel : current.name;
+  const heading = ownHeading ? ownHeading : isHome ? APP_NAME[tenant] : onBack && menuLabel ? menuLabel : current.name;
   const menuName = isHome ? 'Student Portal' : title ?? menuLabel;
 
   return (

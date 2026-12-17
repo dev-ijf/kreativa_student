@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useCallback, use } from 'react';
+import React, { useState, useCallback, useContext, use } from 'react';
 import { useRouter } from 'next/navigation';
+import { LeaveSessionContext, useHeaderNote } from '@/lib/header-note';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -34,6 +35,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
   const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
+  const leaveSession = useContext(LeaveSessionContext);
 
   const [loadPhase, setLoadPhase] = useState<LoadPhase>('loading');
   const [sessionId, setSessionId] = useState('');
@@ -121,6 +123,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
   const totalCount = items.length;
   const allSubmitted = totalCount > 0 && submittedCount >= totalCount;
   const progressPct = totalCount > 0 ? (submittedCount / totalCount) * 100 : 0;
+  useHeaderNote(loadPhase === 'quiz' ? `${submittedCount}/${totalCount} ${tx.answered}` : null);
 
   if (loadPhase === 'loading') {
     return (
@@ -194,10 +197,10 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
         boxSizing: 'border-box',
       }}
     >
-      {/* Header: progress bar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, position: 'sticky', top: 0, background: C.bg, zIndex: 10, padding: '8px 0' }}>
+      {/* Header: progress bar. On mobile the top bar has the back button and the progress */}
+      {!bp.isMobile && <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, position: 'sticky', top: 0, background: C.bg, zIndex: 10, padding: '8px 0' }}>
         <button
-          onClick={() => router.back()}
+          onClick={leaveSession}
           style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(15) }}
         >
           ✕
@@ -216,10 +219,10 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
         <div style={{ fontSize: fs(14), color: C.textSub, flexShrink: 0 }}>
           {submittedCount}/{totalCount} {tx.answered}
         </div>
-      </div>
+      </div>}
 
       {/* Set name */}
-      <div style={{ fontSize: fs(16), fontWeight: 700, color: C.textSub, marginBottom: 20 }}>
+      <div style={{ fontSize: fs(16), fontWeight: 700, color: C.textSub, marginBottom: bp.isMobile ? 12 : 20 }}>
         {setName}
       </div>
 

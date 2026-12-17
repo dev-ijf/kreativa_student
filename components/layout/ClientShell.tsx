@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useBackGuard } from '@/hooks/useBackGuard';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { Sidebar, TopNav, BottomNav, MobileTopBar } from '@/components/layout/Navs';
-import { HeaderNoteContext } from '@/lib/header-note';
+import { ConfirmDialog } from '@/components/ui';
+import { HeaderNoteContext, LeaveSessionContext } from '@/lib/header-note';
 import { NavPendingProvider } from '@/lib/nav-pending';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
@@ -15,7 +17,7 @@ const PREFETCH_ROUTES = ['/home', '/tka/dashboard', '/tka', '/tka/history', '/tk
 const noSubscribe = () => () => {};
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
-  const { C } = useApp();
+  const { C, t } = useApp();
   const tx = useStudentCopy();
   const bp = useBreakpoint();
   // False in the server HTML and while hydrating, true right after
@@ -23,6 +25,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [headerNote, setHeaderNote] = useState<string | null>(null);
+  const [leaveOpen, setLeaveOpen] = useState(false);
 
   useEffect(() => {
     for (const route of PREFETCH_ROUTES) {
@@ -34,6 +37,14 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   const isQuizSession = !!pathname && /^\/(tka\/(practice|tryout)\/[^/]+|adaptive\/\d+)/.test(pathname);
   // A TKA week is a detail page: on mobile it gets a back button and no module menu
   const weekNo = pathname?.match(/^\/tka\/(\d+)$/)?.[1];
+  // Same while answering TKA questions: the page sends its progress to the top bar
+  const tkaSession = pathname?.match(/^\/tka\/(practice|tryout)\/[^/]+$/)?.[1];
+  // These pages only send a note while questions are being answered, not while loading or on the result screen
+  const sessionActive = !!tkaSession && headerNote !== null;
+  // The session can end behind the dialog, e.g. when the try out time runs out
+  if (leaveOpen && !sessionActive) setLeaveOpen(false);
+  const leaveSession = () => (sessionActive ? setLeaveOpen(true) : router.back());
+  const leaveNow = useBackGuard(sessionActive, pathname, () => setLeaveOpen(true), '/tka', router.push);
 
   const pageContent = (
     <AnimatePresence mode="wait" initial={false}>
@@ -98,7 +109,13 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
           background: C.bg,
         }}
       >
-        {!isQuizSession && (
+        {tkaSession ? (
+          <MobileTopBar
+            heading={tkaSession === 'tryout' ? t.tkaTryout : t.tkaPractice}
+            title={headerNote ?? ''}
+            onBack={leaveSession}
+          />
+        ) : !isQuizSession && (
           <MobileTopBar
             title={weekNo ? [tx.weekNo(Number(weekNo)), headerNote].filter(Boolean).join(', ') : undefined}
             onBack={weekNo ? () => router.push('/tka') : undefined}
@@ -108,14 +125,29 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
           {pageContent}
         </div>
         {/* The launcher sits above the modules, so it has no module menu */}
-        {pathname !== '/home' && !weekNo && <BottomNav />}
+        {pathname !== '/home' && !weekNo && !tkaSession && <BottomNav />}
       </div>
     );
   }
 
   return (
     <HeaderNoteContext.Provider value={setHeaderNote}>
-      <NavPendingProvider>{shell}</NavPendingProvider>
+      <LeaveSessionContext.Provider value={leaveSession}>
+        <NavPendingProvider>{shell}</NavPendingProvider>
+        <ConfirmDialog
+          open={leaveOpen}
+          title={tkaSession === 'tryout' ? tx.leaveTryoutTitle : tx.leavePracticeTitle}
+          description={tkaSession === 'tryout' ? tx.leaveTryoutDesc : tx.leavePracticeDesc}
+          cancelLabel={t.cancel}
+          confirmLabel={tx.leaveYes}
+          confirmDanger
+          onCancel={() => setLeaveOpen(false)}
+          onConfirm={() => {
+            setLeaveOpen(false);
+            leaveNow();
+          }}
+        />
+      </LeaveSessionContext.Provider>
     </HeaderNoteContext.Provider>
   );
 }
