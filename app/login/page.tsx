@@ -54,7 +54,7 @@ export default async function LoginPage() {
   return (
     <div
       lang={locale}
-      className="min-h-screen flex bg-[var(--login-bg)] transition-colors duration-500 [--login-bg:var(--school)] [--login-tint:var(--school-tint)] [html.dark.dark-chosen_&]:[--login-bg:var(--school-dark)] [html.dark.dark-chosen_&]:[--login-tint:var(--school-tint-dark)]"
+      className="min-h-screen flex bg-[var(--login-bg)] transition-colors duration-500 [--login-bg:var(--school)] [--login-tint:var(--school-tint)] [html.dark_&]:[--login-bg:var(--school-dark)] [html.dark_&]:[--login-tint:var(--school-tint-dark)]"
       style={{
         '--school': school,
         '--school-dark': `color-mix(in srgb, ${school} 24%, #070a14)`,

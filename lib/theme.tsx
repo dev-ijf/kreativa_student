@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { LANG_COOKIE } from '@/lib/lang-cookie';
 import { tintHex, hexToRgba as rgba, darkenHex, isLightColor } from '@/lib/color-utils';
 
@@ -250,8 +250,6 @@ export function makeC(dark: boolean, primaryColor?: string, secondaryColor?: str
 
 interface ThemeContextValue {
   dark: boolean;
-  /** True once the user has picked a mode themselves; until then `dark` is only the app default. */
-  darkChosen: boolean;
   setDark: React.Dispatch<React.SetStateAction<boolean>>;
   lang: LangType;
   setLang: React.Dispatch<React.SetStateAction<LangType>>;
@@ -294,17 +292,16 @@ export const FONT_SCALE_LABEL: Record<FontScale, string> = {
 };
 
 export function ThemeProvider({ children, initialLang, primaryColor, secondaryColor }: { children: React.ReactNode; initialLang: LangType; primaryColor?: string; secondaryColor?: string }) {
-  const [dark, setDarkState] = useState(true);
-  const [darkChosen, setDarkChosen] = useState(false);
+  // Light until the user picks dark, on the login page and in the app alike
+  const [dark, setDarkState] = useState(false);
   const [lang, setLangState] = useState<LangType>(initialLang);
   const [fontScale, setFontScale] = useState<FontScale>('normal');
 
-  useEffect(() => {
+  // Layout effect: the saved mode is applied before the first paint after hydration
+  useLayoutEffect(() => {
     try {
-      const d = localStorage.getItem(STORAGE_KEY_DARK);
-      if (d === '0') setDarkState(false);
-      else if (d === '1') setDarkState(true);
-      if (localStorage.getItem(STORAGE_KEY_DARK_CHOSEN) === '1') setDarkChosen(true);
+      // Older versions saved their dark default too, so '1' only counts next to the chosen mark
+      if (localStorage.getItem(STORAGE_KEY_DARK) === '1' && localStorage.getItem(STORAGE_KEY_DARK_CHOSEN) === '1') setDarkState(true);
       // Older versions saved the language here, including the 'id' default, so only 'en' proves a choice.
       if (!document.cookie.includes(`${LANG_COOKIE}=`) && localStorage.getItem(LEGACY_KEY_LANG) === 'en') {
         setLangState('en');
@@ -336,14 +333,13 @@ export function ThemeProvider({ children, initialLang, primaryColor, secondaryCo
     }
   }, [fontScale]);
 
-  // Every toggle in the app goes through here, so a deliberate choice is told apart from the default
   const setDark = useCallback<React.Dispatch<React.SetStateAction<boolean>>>(value => {
-    setDarkChosen(true);
     // Saved here, not in an effect: an effect would write the default over the saved choice on load
     setDarkState(previous => {
       const next = typeof value === 'function' ? value(previous) : value;
       try {
         localStorage.setItem(STORAGE_KEY_DARK, next ? '1' : '0');
+        localStorage.setItem(STORAGE_KEY_DARK_CHOSEN, '1');
       } catch {
         // ignore
       }
@@ -360,23 +356,11 @@ export function ThemeProvider({ children, initialLang, primaryColor, secondaryCo
     });
   }, []);
 
-  // The login page stays light until the user picks dark themselves (html.dark.dark-chosen)
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark-chosen', darkChosen);
-    if (!darkChosen) return;
-    try {
-      localStorage.setItem(STORAGE_KEY_DARK_CHOSEN, '1');
-    } catch {
-      // ignore
-    }
-  }, [darkChosen]);
-
   const fs = useCallback((base: number) => fz(base, fontScale), [fontScale]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
       dark,
-      darkChosen,
       setDark,
       lang,
       setLang,
@@ -386,7 +370,7 @@ export function ThemeProvider({ children, initialLang, primaryColor, secondaryCo
       t: LANGS[lang],
       C: makeC(dark, primaryColor, secondaryColor),
     }),
-    [dark, darkChosen, setDark, lang, setLang, fontScale, fs, primaryColor, secondaryColor]
+    [dark, setDark, lang, setLang, fontScale, fs, primaryColor, secondaryColor]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
