@@ -200,7 +200,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
       {/* Header: progress bar. On mobile the top bar has the back button and the progress */}
       {!bp.isMobile && <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, position: 'sticky', top: 0, background: C.bg, zIndex: 10, padding: '8px 0' }}>
         <button
-          onClick={leaveSession}
+          onClick={() => leaveSession()}
           style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(15) }}
         >
           ✕

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { LeaveSessionContext } from '@/lib/header-note';
 import { useNavPending } from '@/lib/nav-pending';
 import { openExternalModule, useAppModules } from '@/lib/app-modules';
 import { useApp } from '@/lib/theme';
@@ -808,6 +809,7 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
   const modules = useAppModules();
   const pathname = usePathname();
   const router = useRouter();
+  const leaveSession = React.useContext(LeaveSessionContext);
   const { pendingHref, begin } = useNavPending();
   const { data: session } = useSession();
   const [open, setOpen] = React.useState(false);
@@ -834,8 +836,10 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
   const go = (href: string) => {
     setOpen(false);
     if (pathname === href) return;
-    begin(href);
-    router.push(href);
+    leaveSession(() => {
+      begin(href);
+      router.push(href);
+    });
   };
 
   const row = (

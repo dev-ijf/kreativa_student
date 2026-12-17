@@ -14,5 +14,8 @@ export function useHeaderNote(note: string | null | undefined) {
   }, [note, setNote]);
 }
 
-/** Goes back from a TKA practice or try out. ClientShell asks for confirmation first while it is unfinished. */
-export const LeaveSessionContext = createContext<() => void>(() => {});
+/**
+ * Leaves a TKA practice or try out: runs `go`, or goes back without it.
+ * ClientShell asks for confirmation first while questions are unfinished. On other pages `go` runs right away.
+ */
+export const LeaveSessionContext = createContext<(go?: () => void) => void>((go) => go?.());
