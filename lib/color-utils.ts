@@ -1,5 +1,7 @@
 function parseHex(hex: string): [number, number, number] {
-  const h = hex.startsWith('#') ? hex.slice(1) : hex;
+  const raw = hex.startsWith('#') ? hex.slice(1) : hex;
+  // Expand shorthand such as #fff
+  const h = raw.length === 3 ? raw.replace(/./g, '$&$&') : raw;
   return [
     parseInt(h.slice(0, 2), 16),
     parseInt(h.slice(2, 4), 16),

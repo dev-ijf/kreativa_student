@@ -1,10 +1,17 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useRouter } from 'next/navigation';
+import { TREND_MIN_POINTS, TryoutTrendChart } from '@/components/ui/TryoutTrendChart';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp, type ColorTokens } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCachedFetch } from '@/hooks/useCachedFetch';
+import { usePortalTheme } from '@/lib/portal-theme';
+import { darkenHex, isLightColor, tintHex } from '@/lib/color-utils';
+
+const TARGET_PCT = 90;
+const TREND_LIMIT = 8;
 
 interface TkaMeData {
   enrolled: boolean;
@@ -32,153 +39,111 @@ interface TkaMapData {
   weeks: WeekStatus[];
 }
 
-function StarDisplay({ stars, max = 3 }: { stars: number | null; max?: number }) { // eslint-disable-line
-  return (
-    <span style={{ letterSpacing: 1 }}>
-      {Array.from({ length: max }).map((_, i) => (
-        <span key={i} style={{ color: i < (stars ?? 0) ? '#f59e0b' : '#d1d5db', fontSize: 12 }}>
-          ★
-        </span>
-      ))}
-    </span>
-  );
+interface TryoutHistoryData {
+  sessions: { sessionId: string; blueprintName: string; startedAt: string; scorePct: number | null }[];
 }
 
 function WeekCard({
   week,
   onClick,
+  accent,
+  showTryout,
   C,
   fs,
 }: {
   week: WeekStatus;
   onClick: () => void;
+  accent: string;
+  showTryout: boolean;
   C: ColorTokens;
   fs: (n: number) => number;
 }) {
-  const isComplete = week.doneSets > 0 && week.doneSets >= week.totalSets;
+  const tx = useStudentCopy();
+  const isComplete = week.totalSets > 0 && week.doneSets >= week.totalSets;
   const hasStarted = week.doneSets > 0;
-
-  let bgColor = C.surface2;
-  let borderColor = C.border;
-  let statusDot = '#9ca3af';
-
-  if (isComplete) {
-    bgColor = '#ecfdf5';
-    borderColor = '#6ee7b7';
-    statusDot = '#10b981';
-  } else if (hasStarted) {
-    bgColor = '#eff6ff';
-    borderColor = '#93c5fd';
-    statusDot = '#3b82f6';
-  }
+  const pct = week.totalSets > 0 ? Math.min(100, (week.doneSets / week.totalSets) * 100) : 0;
 
   return (
     <button
       onClick={onClick}
       style={{
-        background: bgColor,
-        border: `1.5px solid ${borderColor}`,
-        borderRadius: 12,
-        padding: '12px 10px',
+        background: C.surface,
+        border: `1px solid ${C.border}`,
+        borderRadius: 16,
+        padding: 16,
         cursor: 'pointer',
         textAlign: 'left',
         width: '100%',
-        transition: 'transform 0.1s',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 10 }}>
         <span
           style={{
-            width: 8,
-            height: 8,
+            width: 40,
+            height: 40,
             borderRadius: '50%',
-            background: statusDot,
-            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 17,
+            fontWeight: 800,
+            background: isComplete ? '#0D9B6C' : hasStarted ? accent : C.surface2,
+            color: hasStarted ? '#fff' : C.textSub,
           }}
-        />
-        <span style={{ fontSize: fs(10), color: C.textSub, fontWeight: 600 }}>
-          Minggu {week.weekNo}
+        >
+          {week.weekNo}
         </span>
-        {week.tryoutOpen && (
+        {showTryout && (
           <span
             style={{
-              marginLeft: 'auto',
-              fontSize: fs(9),
-              background: '#fee2e2',
-              color: '#dc2626',
-              borderRadius: 4,
-              padding: '1px 4px',
+              fontSize: fs(12),
+              background: C.redLight,
+              color: C.red,
+              borderRadius: 6,
+              padding: '2px 8px',
               fontWeight: 700,
             }}
           >
-            TO
+            Try Out
           </span>
         )}
       </div>
-      <div style={{ fontSize: fs(12), fontWeight: 700, color: C.text, lineHeight: 1.3, marginBottom: 4 }}>
-        {week.title}
-      </div>
       {week.datesLabel && (
-        <div style={{ fontSize: fs(10), color: C.textSub, marginBottom: 4 }}>
+        <div style={{ fontSize: fs(13), fontWeight: 600, color: C.textSub, marginBottom: 4 }}>
           {week.datesLabel}
         </div>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: fs(10), color: C.textSub }}>
-          {week.doneSets}/{week.totalSets} set
-        </span>
-        <StarDisplay stars={week.bestStars} />
+      <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, lineHeight: 1.3, marginBottom: 12 }}>
+        {week.title}
+      </div>
+      {/* Pinned to the bottom so the bars line up when titles wrap differently */}
+      <div
+        role="img"
+        aria-label={`${week.doneSets}/${week.totalSets} ${tx.sets}`}
+        style={{ width: '100%', height: 8, marginTop: 'auto', background: C.border, borderRadius: 4, overflow: 'hidden' }}
+      >
+        <div style={{ height: '100%', width: `${pct}%`, background: isComplete ? C.green : C.brand, borderRadius: 4 }} />
       </div>
     </button>
   );
 }
 
-function XPBar({ xp, C, fs }: { xp: number; C: ColorTokens; fs: (n: number) => number }) {
-  // Simple XP display — progress toward next 1000 XP milestone
-  const milestone = Math.ceil((xp + 1) / 500) * 500;
-  const prev = milestone - 500;
-  const pct = Math.min(100, ((xp - prev) / 500) * 100);
-
-  return (
-    <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
-        <span style={{ fontSize: fs(11), fontWeight: 700, color: C.text }}>{xp} XP</span>
-        <span style={{ fontSize: fs(10), color: C.textSub }}>→ {milestone}</span>
-      </div>
-      <div style={{ height: 6, background: C.border, borderRadius: 3, overflow: 'hidden' }}>
-        <div
-          style={{
-            height: '100%',
-            width: `${pct}%`,
-            background: 'linear-gradient(90deg, #6366f1, #8b5cf6)',
-            borderRadius: 3,
-            transition: 'width 0.5s ease',
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
 export default function TkaMapPage() {
-  const { C, t, fs } = useApp();
+  const { C, t, fs, dark } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
+  const { primaryColor, secondaryColor } = usePortalTheme();
 
   const { data: meData, loading: meLoading } = useCachedFetch<TkaMeData>('/api/tka/me');
   const { data: mapData, loading: mapLoading } = useCachedFetch<TkaMapData>('/api/tka/map');
+  const { data: historyData } = useCachedFetch<TryoutHistoryData>('/api/tka/tryouts/history');
 
-  const loading = meLoading || mapLoading;
-
-  useEffect(() => {
-    if (!meLoading && meData && !meData.enrolled) {
-      // Stay on page, show not-enrolled message
-    }
-  }, [meData, meLoading]);
-
-  if (loading) {
+  if (meLoading || mapLoading) {
     return (
-      <div style={{ padding: 32, color: C.textSub, textAlign: 'center', fontSize: fs(14) }}>
+      <div style={{ padding: 32, color: C.textSub, textAlign: 'center', fontSize: fs(16) }}>
         {t.loading}
       </div>
     );
@@ -186,7 +151,7 @@ export default function TkaMapPage() {
 
   if (!meData?.enrolled) {
     return (
-      <div style={{ padding: 32, color: C.textSub, textAlign: 'center', fontSize: fs(14) }}>
+      <div style={{ padding: 32, color: C.textSub, textAlign: 'center', fontSize: fs(16) }}>
         {t.tkaNotEnrolled}
       </div>
     );
@@ -194,187 +159,266 @@ export default function TkaMapPage() {
 
   const weeks = mapData?.weeks ?? [];
   const completedWeeks = weeks.filter((w) => w.doneSets >= w.totalSets && w.totalSets > 0).length;
-  const totalWeeks = weeks.length;
-
+  // When every level has an open try out the label tells students nothing, so leave it off
+  const allTryoutsOpen = weeks.every((w) => w.tryoutOpen);
   const cols = bp.isDesktop ? 4 : bp.isTablet ? 3 : 2;
+
+  // School colour that always stays dark enough for white text
+  const school = isLightColor(primaryColor) ? secondaryColor || '#4B3FD8' : primaryColor;
+  const accent = isLightColor(school) ? darkenHex(school, 0.5) : school;
+
+  // Sessions come newest first; unfinished ones have no score yet
+  const lastScore = historyData?.sessions?.find((s) => s.scorePct !== null)?.scorePct ?? null;
+  const trend = (historyData?.sessions ?? [])
+    .flatMap((s) =>
+      s.scorePct === null
+        ? []
+        : [{
+            id: s.sessionId,
+            name: s.blueprintName,
+            score: s.scorePct,
+            // The database stores UTC without an offset
+            date: new Date(`${s.startedAt.replace(' ', 'T')}Z`).toLocaleDateString(tx.dateLocale, { day: 'numeric', month: 'short' }),
+          }]
+    )
+    .slice(0, TREND_LIMIT)
+    .reverse();
+  const targetReached = lastScore !== null && lastScore >= TARGET_PCT;
+
+  const chartColor = dark ? tintHex(accent, 0.55) : accent;
+  const panelStyle: React.CSSProperties = {
+    background: C.surface,
+    border: `1px solid ${C.border}`,
+    borderRadius: 16,
+    padding: bp.isMobile ? 16 : '16px 20px',
+    display: 'flex',
+    flexDirection: 'column',
+  };
+  const panelTitle: React.CSSProperties = { fontSize: fs(18), fontWeight: 700, color: C.text, margin: 0 };
+
+  const stats = [
+    { label: tx.totalXp, value: String(meData.xp ?? 0) },
+    { label: tx.leaderboard, value: meData.lbPosition != null ? `#${meData.lbPosition}` : '–' },
+    { label: tx.studyStreak, value: `${meData.streakCurrent ?? 0} ${tx.days}` },
+  ];
 
   return (
     <div
       style={{
-        padding: bp.isMobile ? '16px 12px' : '24px 24px',
-        maxWidth: 960,
+        padding: bp.isMobile ? '16px 12px 100px' : '24px',
+        maxWidth: 1100,
+        width: '100%',
+        boxSizing: 'border-box',
         margin: '0 auto',
       }}
     >
-      {/* Header */}
-      <div style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-          <div style={{ flex: 1 }}>
-            <h1 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, margin: 0 }}>
-              {meData.programName ?? 'Misi 90: TKA Matematika'}
-            </h1>
-            <div style={{ fontSize: fs(13), color: C.textSub, marginTop: 6, lineHeight: 1.5 }}>
-              16 minggu, 16 level, satu misi: nilai 90%. Kerjakan 10 soal setiap hari, kumpulkan XP, dan taklukkan try out mingguan.
+      {/* Hero */}
+      <div
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          background: dark ? darkenHex(accent, 0.65) : accent,
+          color: '#fff',
+          borderRadius: 16,
+          padding: bp.isMobile ? 18 : 28,
+          marginBottom: 16,
+        }}
+      >
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            top: -90,
+            right: -60,
+            width: 220,
+            height: 220,
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,.07)',
+            pointerEvents: 'none',
+          }}
+        />
+        <div style={{ position: 'relative' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: bp.isMobile ? 'column' : 'row',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: bp.isMobile ? 14 : 24,
+              marginBottom: 18,
+            }}
+          >
+            <div style={{ maxWidth: 640 }}>
+              <h1 style={{ fontSize: fs(bp.isMobile ? 22 : 28), fontWeight: 800, margin: 0, lineHeight: 1.25 }}>
+                {meData.programName ?? 'Misi 90: TKA Matematika'}
+              </h1>
+              <p style={{ fontSize: fs(16), lineHeight: 1.5, margin: '6px 0 0', color: 'rgba(255,255,255,.85)' }}>
+                {tx.mapIntro}
+              </p>
             </div>
-            <div style={{ fontSize: fs(12), color: C.textSub, marginTop: 4, fontWeight: 600 }}>
-              {t.tkaMap} · {completedWeeks}/{totalWeeks} minggu selesai
+            {meData.diagnosticStatus === 'pending' && (
+              <button
+                onClick={() => router.push('/tka/diagnostic')}
+                title={tx.diagnosticDesc}
+                style={{
+                  flexShrink: 0,
+                  background: '#fff',
+                  color: accent,
+                  border: 'none',
+                  borderRadius: 10,
+                  padding: '10px 16px',
+                  fontSize: fs(15),
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {t.tkaDiagnostic} →
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: bp.isMobile ? 8 : 12 }}>
+            {stats.map(({ label, value }) => (
+              <div
+                key={label}
+                style={{ background: 'rgba(255,255,255,.12)', borderRadius: 12, padding: bp.isMobile ? '10px 10px' : '12px 16px' }}
+              >
+                <div style={{ fontSize: fs(bp.isMobile ? 18 : 24), fontWeight: 800, lineHeight: 1.2 }}>{value}</div>
+                <div style={{ fontSize: fs(13), color: 'rgba(255,255,255,.85)', marginTop: 2 }}>{label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Where the latest try out stands, and how the scores have moved */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: bp.isMobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))',
+          gap: bp.isMobile ? 12 : 16,
+          marginBottom: 24,
+        }}
+      >
+        <section style={panelStyle}>
+          <h2 style={panelTitle}>{tx.towardTarget(TARGET_PCT)}</h2>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', marginTop: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10, marginBottom: 10 }}>
+              {lastScore !== null && (
+                <span
+                  style={{
+                    fontSize: fs(30),
+                    fontWeight: 800,
+                    lineHeight: 1.1,
+                    color: targetReached ? C.green : dark ? C.text : C.brand,
+                  }}
+                >
+                  {Math.floor(lastScore)}%
+                </span>
+              )}
+              {historyData && (
+                <span style={{ fontSize: fs(15), color: C.textSub }}>
+                  {lastScore === null
+                    ? tx.noScoreYet
+                    : targetReached
+                      ? tx.targetReached
+                      : tx.pointsToGo(TARGET_PCT - Math.floor(lastScore))}
+                </span>
+              )}
+            </div>
+            <div style={{ position: 'relative', height: 10, background: C.border, borderRadius: 5 }}>
+              <div
+                style={{
+                  height: '100%',
+                  width: `${Math.min(100, lastScore ?? 0)}%`,
+                  background: targetReached ? C.green : C.brand,
+                  borderRadius: 5,
+                  transition: 'width 0.5s ease',
+                }}
+              />
+              <div
+                aria-hidden
+                style={{ position: 'absolute', top: -3, bottom: -3, left: `${TARGET_PCT}%`, width: 2, background: C.text }}
+              />
             </div>
           </div>
+        </section>
+
+        <section style={panelStyle}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+            <h2 style={panelTitle}>{tx.scoreTrend}</h2>
+            {trend.length >= TREND_MIN_POINTS && (
+              <div style={{ display: 'flex', gap: 12, fontSize: fs(12), color: C.textSub }}>
+                {[
+                  { name: tx.scoreLine, color: chartColor },
+                  { name: tx.trendLine, color: C.amber },
+                ].map((s) => (
+                  <span key={s.name} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <span aria-hidden style={{ width: 14, height: 3, borderRadius: 2, background: s.color }} />
+                    {s.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          <div style={{ minHeight: 76, marginTop: 4, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            {/* A line needs at least two scores */}
+            {trend.length >= 2 ? (
+              <TryoutTrendChart
+                points={trend}
+                target={TARGET_PCT}
+                targetLabel="Target"
+                color={chartColor}
+                trendColor={C.amber}
+                label={tx.scoreTrend}
+              />
+            ) : (
+              historyData && (
+                <div style={{ textAlign: 'center', fontSize: fs(15), color: C.textSub }}>{tx.trendEmpty}</div>
+              )
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Level map */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10 }}>
+          <h2 style={{ fontSize: fs(20), fontWeight: 800, color: C.text, margin: 0 }}>{tx.levelMap}</h2>
+          <span style={{ fontSize: fs(14), color: C.textSub }}>{tx.weeksDone(completedWeeks, weeks.length)}</span>
+        </div>
+        {/* On desktop the sidebar already links here; tablet and mobile have no other way in */}
+        {!bp.isDesktop && (
           <button
             onClick={() => router.push('/tka/history')}
             style={{
               flexShrink: 0,
-              background: C.surface2,
+              background: C.surface,
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               padding: '8px 14px',
-              fontSize: fs(12),
+              fontSize: fs(14),
               fontWeight: 700,
               color: C.textSub,
               cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
             }}
           >
-            📋 Riwayat Tryout
+            {tx.tryoutHistory}
           </button>
-        </div>
-      </div>
-
-      {/* Gamification strip */}
-      <div
-        style={{
-          display: 'flex',
-          gap: 12,
-          alignItems: 'center',
-          background: C.surface2,
-          border: `1px solid ${C.border}`,
-          borderRadius: 12,
-          padding: '12px 16px',
-          marginBottom: 20,
-          flexWrap: 'wrap',
-        }}
-      >
-        {/* XP bar */}
-        <XPBar xp={meData.xp ?? 0} C={C} fs={fs} />
-
-        {/* Streak */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            flexShrink: 0,
-            background: C.surface,
-            border: `1px solid ${C.border}`,
-            borderRadius: 8,
-            padding: '4px 10px',
-          }}
-        >
-          <span style={{ fontSize: fs(16) }}>🔥</span>
-          <span style={{ fontSize: fs(13), fontWeight: 700, color: C.text }}>
-            {meData.streakCurrent ?? 0}
-          </span>
-          <span style={{ fontSize: fs(10), color: C.textSub }}>hari</span>
-        </div>
-
-        {/* LB position */}
-        {meData.lbPosition !== null && meData.lbPosition !== undefined && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-              flexShrink: 0,
-              background: C.surface,
-              border: `1px solid ${C.border}`,
-              borderRadius: 8,
-              padding: '4px 10px',
-            }}
-          >
-            <span style={{ fontSize: fs(16) }}>🏆</span>
-            <span style={{ fontSize: fs(13), fontWeight: 700, color: C.text }}>
-              #{meData.lbPosition}
-            </span>
-          </div>
         )}
       </div>
-
-      {/* Diagnostic banner */}
-      {meData.diagnosticStatus === 'pending' && (
-        <button
-          onClick={() => router.push('/tka/diagnostic')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            width: '100%',
-            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 12,
-            padding: '14px 20px',
-            cursor: 'pointer',
-            marginBottom: 20,
-            textAlign: 'left',
-          }}
-        >
-          <span style={{ fontSize: 24 }}>🧪</span>
-          <div>
-            <div style={{ fontSize: fs(14), fontWeight: 700 }}>{t.tkaDiagnostic}</div>
-            <div style={{ fontSize: fs(11), opacity: 0.85 }}>
-              Ikuti tes awal untuk menemukan area yang perlu diperkuat
-            </div>
-          </div>
-          <span style={{ marginLeft: 'auto', fontSize: fs(18) }}>→</span>
-        </button>
-      )}
-
-      {/* 16-week grid */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${cols}, 1fr)`,
-          gap: 10,
-        }}
-      >
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: bp.isMobile ? 10 : 14 }}>
         {weeks.map((week) => (
           <WeekCard
             key={week.weekNo}
             week={week}
             onClick={() => router.push(`/tka/${week.weekNo}`)}
+            accent={accent}
+            showTryout={week.tryoutOpen && !allTryoutsOpen}
             C={C}
             fs={fs}
           />
         ))}
       </div>
-
-      {/* Overall progress */}
-      {totalWeeks > 0 && (
-        <div style={{ marginTop: 20, textAlign: 'center', color: C.textSub, fontSize: fs(12) }}>
-          <div
-            style={{
-              height: 8,
-              background: C.border,
-              borderRadius: 4,
-              overflow: 'hidden',
-              marginBottom: 6,
-            }}
-          >
-            <div
-              style={{
-                height: '100%',
-                width: `${(completedWeeks / totalWeeks) * 100}%`,
-                background: 'linear-gradient(90deg, #10b981, #6ee7b7)',
-                borderRadius: 4,
-                transition: 'width 0.5s ease',
-              }}
-            />
-          </div>
-          {completedWeeks} dari {totalWeeks} minggu selesai
-        </div>
-      )}
     </div>
   );
 }

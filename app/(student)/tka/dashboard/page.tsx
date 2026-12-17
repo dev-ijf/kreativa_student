@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useSession } from 'next-auth/react';
@@ -58,31 +59,6 @@ function initials(name: string | undefined | null): string {
   ).toUpperCase();
 }
 
-function XPBar({ xp, color }: { xp: number; color: string }) {
-  const milestone = Math.ceil((xp + 1) / 500) * 500;
-  const prev = milestone - 500;
-  const pct = Math.min(100, ((xp - prev) / 500) * 100);
-  return (
-    <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: 'rgba(255,255,255,.9)' }}>{xp} XP</span>
-        <span style={{ fontSize: 11, color: 'rgba(255,255,255,.5)' }}>→ {milestone}</span>
-      </div>
-      <div style={{ height: 6, background: 'rgba(255,255,255,.15)', borderRadius: 3, overflow: 'hidden' }}>
-        <div
-          style={{
-            height: '100%',
-            width: `${pct}%`,
-            background: hexToRgba(color, 0.9),
-            borderRadius: 3,
-            transition: 'width 0.5s ease',
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
 function SkillGroupCard({
   group,
   C,
@@ -92,6 +68,7 @@ function SkillGroupCard({
   C: ReturnType<typeof useApp>['C'];
   fs: ReturnType<typeof useApp>['fs'];
 }) {
+  const tx = useStudentCopy();
   const kuasaiPct = group.totalSkills > 0 ? Math.round((group.kuasai / group.totalSkills) * 100) : 0;
   const color =
     kuasaiPct >= 70 ? '#10b981' : kuasaiPct >= 40 ? '#f59e0b' : '#6366f1';
@@ -101,13 +78,24 @@ function SkillGroupCard({
         background: C.surface,
         border: `1px solid ${C.border}`,
         borderRadius: 12,
-        padding: '12px 14px',
+        padding: '12px',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
-      <div style={{ fontSize: fs(13), fontWeight: 700, color: C.text, marginBottom: 8 }}>
+      <div
+        style={{
+          fontSize: fs(14),
+          fontWeight: 700,
+          color: C.text,
+          marginBottom: 10,
+          lineHeight: 1.3,
+          flex: 1, // keeps the bars in a row aligned when only some names wrap
+        }}
+      >
         {group.name}
       </div>
-      <div style={{ height: 5, background: C.border, borderRadius: 3, overflow: 'hidden', marginBottom: 6 }}>
+      <div style={{ height: 7, background: C.border, borderRadius: 4, overflow: 'hidden', marginBottom: 8 }}>
         <div
           style={{
             height: '100%',
@@ -117,11 +105,11 @@ function SkillGroupCard({
           }}
         />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: fs(12), color: C.textSub }}>
-          {group.kuasai}/{group.totalSkills} kuasai
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <span style={{ fontSize: fs(14), color: C.textSub }}>
+          {group.kuasai}/{group.totalSkills} {tx.mastered}
         </span>
-        <span style={{ fontSize: fs(13), fontWeight: 800, color }}>
+        <span style={{ fontSize: fs(17), fontWeight: 800, color }}>
           {kuasaiPct}%
         </span>
       </div>
@@ -131,17 +119,15 @@ function SkillGroupCard({
 
 export default function DashboardPage() {
   const { C, t, fs, dark } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const { data: authSession } = useSession();
   const router = useRouter();
   const { primaryColor, secondaryColor } = usePortalTheme();
 
   const avColor = isLightColor(primaryColor) ? (secondaryColor || '#4B3FD8') : primaryColor;
-  const heroDark = darkenHex(primaryColor, 0.22);
-  const heroMid = darkenHex(primaryColor, 0.38);
-  const heroAccent = hexToRgba(primaryColor, 0.12);
 
-  const fullName = authSession?.user?.fullName || authSession?.user?.name || 'Siswa';
+  const fullName = authSession?.user?.fullName || authSession?.user?.name || tx.student;
   const ini = initials(fullName);
 
   const { data: meData } = useCachedFetch<TkaMeData>('/api/tka/me');
@@ -174,28 +160,11 @@ export default function DashboardPage() {
       {/* HERO BAND */}
       <div
         style={{
-          background: dark
-            ? `linear-gradient(135deg,${heroDark} 0%,${heroMid} 50%,${heroDark} 100%)`
-            : C.surface,
-          borderBottom: dark ? 'none' : `1px solid ${C.border}`,
-          padding: bp.isMobile ? '20px 14px' : '28px 28px',
-          position: 'relative',
-          overflow: 'hidden',
+          // No fill of its own, so the header blends into the page background
+          padding: bp.isMobile ? '20px 14px 8px' : `${p}px ${p}px 4px`,
         }}
       >
-        {dark && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              backgroundImage: `radial-gradient(circle,${heroAccent} 1px,transparent 1px)`,
-              backgroundSize: '24px 24px',
-              pointerEvents: 'none',
-            }}
-          />
-        )}
-
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div>
           {/* Avatar + name */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ position: 'relative' }}>
@@ -214,12 +183,12 @@ export default function DashboardPage() {
                   height: 14,
                   borderRadius: '50%',
                   background: '#34D399',
-                  border: `2px solid ${dark ? heroMid : C.surface}`,
+                  border: `2px solid ${C.bg}`,
                 }}
               />
             </div>
             <div>
-              <div style={{ fontSize: fs(12), color: dark ? 'rgba(255,255,255,.4)' : C.textMuted, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 2 }}>
+              <div style={{ fontSize: fs(14), color: C.textSub, letterSpacing: '1px', textTransform: 'uppercase', marginBottom: 2 }}>
                 {meData?.programName ?? 'Misi 90: TKA'}
               </div>
               <div style={{ fontSize: bp.isMobile ? 19 : 24, fontWeight: 800, color: dark ? '#fff' : C.text }}>
@@ -228,8 +197,8 @@ export default function DashboardPage() {
               <div style={{ display: 'flex', gap: 5, marginTop: 4, flexWrap: 'wrap' }}>
                 {meEntry && (
                   <Badge
-                    bg={dark ? 'rgba(255,255,255,.08)' : hexToRgba(primaryColor, 0.08)}
-                    color={dark ? 'rgba(255,255,255,.6)' : C.textSub}
+                    bg={C.surface2}
+                    color={C.textSub}
                   >
                     🏆 #{meEntry.rank}
                   </Badge>
@@ -239,27 +208,14 @@ export default function DashboardPage() {
                     🔥 {meData?.streakCurrent}×
                   </Badge>
                 )}
+                {meData?.enrolled && (
+                  <Badge bg={C.brandLight} color={dark ? C.text : C.brand}>
+                    ⚡ {(meData.xp ?? 0).toLocaleString(tx.dateLocale)} XP
+                  </Badge>
+                )}
               </div>
             </div>
           </div>
-
-          {/* XP */}
-          {meData?.enrolled && (
-            <div
-              style={{
-                background: dark ? 'rgba(255,255,255,.05)' : hexToRgba(primaryColor, 0.06),
-                border: `1px solid ${dark ? 'rgba(255,255,255,.1)' : C.border}`,
-                borderRadius: 12,
-                padding: bp.isMobile ? '10px 14px' : '14px 20px',
-                minWidth: bp.isMobile ? 160 : 200,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-              }}
-            >
-              <XPBar xp={meData?.xp ?? 0} color={primaryColor} />
-            </div>
-          )}
         </div>
       </div>
 
@@ -275,8 +231,8 @@ export default function DashboardPage() {
         {/* Not enrolled banner */}
         {meData && !meData.enrolled && (
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '20px 24px', textAlign: 'center' }}>
-            <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, marginBottom: 6 }}>Belum terdaftar</div>
-            <div style={{ fontSize: fs(14), color: C.textMuted }}>Hubungi admin untuk mendaftar ke program TKA.</div>
+            <div style={{ fontSize: fs(18), fontWeight: 700, color: C.text, marginBottom: 6 }}>{tx.notEnrolledTitle}</div>
+            <div style={{ fontSize: fs(16), color: C.textMuted }}>{tx.notEnrolledDesc}</div>
           </div>
         )}
 
@@ -297,10 +253,10 @@ export default function DashboardPage() {
               padding: bp.isMobile ? 14 : 20,
             }}
           >
-            <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, marginBottom: 4 }}>
-              Progress Program
+            <div style={{ fontSize: fs(18), fontWeight: 700, color: C.text, marginBottom: 4 }}>
+              {tx.programProgress}
             </div>
-            <div style={{ fontSize: fs(13), color: C.textMuted, marginBottom: 14 }}>
+            <div style={{ fontSize: fs(15), color: C.textSub, marginBottom: 14 }}>
               {meData?.programName ?? 'TKA'}
             </div>
 
@@ -309,9 +265,9 @@ export default function DashboardPage() {
                 <span style={{ fontSize: bp.isMobile ? 32 : 40, fontWeight: 900, color: C.brand, lineHeight: 1 }}>
                   {completedWeeks}
                 </span>
-                <span style={{ fontSize: fs(16), color: C.textMuted, marginLeft: 4 }}>/ {totalWeeks} minggu</span>
+                <span style={{ fontSize: fs(18), color: C.textMuted, marginLeft: 4 }}>/ {totalWeeks} {tx.weeks}</span>
               </div>
-              <span style={{ fontSize: fs(14), fontWeight: 700, color: C.brand }}>{progressPct}%</span>
+              <span style={{ fontSize: fs(16), fontWeight: 700, color: C.brand }}>{progressPct}%</span>
             </div>
 
             <div style={{ height: 8, background: C.border, borderRadius: 4, overflow: 'hidden', marginBottom: 14 }}>
@@ -332,29 +288,40 @@ export default function DashboardPage() {
                 onClick={() => router.push(`/tka/${nextWeek.weekNo}`)}
                 style={{ background: C.brand }}
               >
-                Lanjut ke Minggu {nextWeek.weekNo}: {nextWeek.title} →
+                {tx.continueToWeek(nextWeek.weekNo, nextWeek.title)} →
               </Btn>
             )}
             {!nextWeek && completedWeeks > 0 && (
-              <div style={{ textAlign: 'center', fontSize: fs(14), color: '#10b981', fontWeight: 700 }}>
-                🎉 Semua minggu selesai!
+              <div style={{ textAlign: 'center', fontSize: fs(16), color: '#10b981', fontWeight: 700 }}>
+                🎉 {tx.allWeeksDone}
               </div>
             )}
           </div>
 
-          {/* Stat tiles */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: bp.isMobile ? 10 : 12 }}>
+          {/* Stats card: same padding as the progress card so both buttons line up */}
+          <div
+            style={{
+              background: C.surface,
+              border: `1px solid ${C.border}`,
+              borderRadius: 16,
+              padding: bp.isMobile ? 14 : 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
             <div
               style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr 1fr',
                 gap: 10,
+                flex: 1, // fill the height next to the progress card
               }}
             >
               {[
-                { label: 'Skill dikuasai', value: `${kuasaiTotal}/${totalSkills}`, color: '#10b981' },
-                { label: 'Rata-rata akurasi', value: avgAccuracy !== null ? `${Math.round(avgAccuracy * 100)}%` : '–', color: '#6366f1' },
-                { label: 'Streak', value: `${meData?.streakCurrent ?? 0}×`, color: '#f59e0b' },
+                { label: tx.skillsMastered, value: `${kuasaiTotal}/${totalSkills}`, color: '#10b981' },
+                { label: tx.avgAccuracy, value: avgAccuracy !== null ? `${Math.round(avgAccuracy * 100)}%` : '–', color: '#6366f1' },
+                { label: tx.streak, value: `${meData?.streakCurrent ?? 0}×`, color: '#f59e0b' },
               ].map(({ label, value, color }) => (
                 <div
                   key={label}
@@ -364,43 +331,24 @@ export default function DashboardPage() {
                     borderRadius: 12,
                     padding: bp.isMobile ? '12px 8px' : '16px 12px',
                     textAlign: 'center',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
                   }}
                 >
                   <div style={{ fontSize: bp.isMobile ? 20 : 26, fontWeight: 900, color, lineHeight: 1 }}>
                     {value}
                   </div>
-                  <div style={{ fontSize: fs(11), color: C.textMuted, marginTop: 4, lineHeight: 1.3 }}>
+                  <div style={{ fontSize: fs(13), color: C.textSub, marginTop: 6, lineHeight: 1.3 }}>
                     {label}
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Diagnostic or TKA button */}
-            <button
-              onClick={() => router.push('/tka')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                width: '100%',
-                background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                color: '#fff',
-                border: 'none',
-                borderRadius: 12,
-                padding: '14px 20px',
-                cursor: 'pointer',
-                textAlign: 'left',
-                flex: 1,
-              }}
-            >
-              <span style={{ fontSize: 24 }}>🎯</span>
-              <div>
-                <div style={{ fontSize: fs(14), fontWeight: 700 }}>Lihat Peta Program</div>
-                <div style={{ fontSize: fs(11), opacity: 0.8 }}>16 minggu · set latihan & tryout mingguan</div>
-              </div>
-              <span style={{ marginLeft: 'auto', fontSize: fs(18) }}>→</span>
-            </button>
+            <Btn full onClick={() => router.push('/tka')}>
+              {tx.viewProgramMap} →
+            </Btn>
           </div>
         </div>
 
@@ -408,7 +356,7 @@ export default function DashboardPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: bp.isMobile ? '1fr' : '1fr 320px',
+            gridTemplateColumns: bp.isMobile ? '1fr' : `minmax(0, 1fr) ${bp.isDesktop ? 360 : 280}px`,
             gap: bp.isMobile ? 12 : 16,
             alignItems: 'start',
           }}
@@ -423,13 +371,13 @@ export default function DashboardPage() {
                 padding: bp.isMobile ? 14 : 20,
               }}
             >
-              <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text, marginBottom: 14 }}>
-                Penguasaan Materi
+              <div style={{ fontSize: fs(18), fontWeight: 700, color: C.text, marginBottom: 14 }}>
+                {tx.topicMastery}
               </div>
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: bp.isMobile ? '1fr 1fr' : 'repeat(3, 1fr)',
+                  gridTemplateColumns: `repeat(${bp.isDesktop ? 3 : bp.isTablet ? 2 : 1}, minmax(0, 1fr))`,
                   gap: 10,
                 }}
               >
@@ -443,14 +391,14 @@ export default function DashboardPage() {
           {/* Mini leaderboard */}
           <div
             style={{
-              background: dark ? `linear-gradient(135deg,${darkenHex(primaryColor, 0.22)},${darkenHex(primaryColor, 0.38)})` : C.surface,
-              border: `1px solid ${dark ? 'rgba(255,255,255,.07)' : C.border}`,
+              background: C.surface,
+              border: `1px solid ${C.border}`,
               borderRadius: 16,
               padding: bp.isMobile ? 14 : 20,
             }}
           >
-            <div style={{ fontSize: fs(16), fontWeight: 700, color: dark ? '#fff' : C.text, marginBottom: 14 }}>
-              🏆 Leaderboard
+            <div style={{ fontSize: fs(18), fontWeight: 700, color: dark ? '#fff' : C.text, marginBottom: 14 }}>
+              🏆 {tx.leaderboard}
             </div>
             {top3.map((r, i) => (
               <div
@@ -472,7 +420,7 @@ export default function DashboardPage() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{
-                      fontSize: fs(14),
+                      fontSize: fs(16),
                       fontWeight: 600,
                       color: dark ? 'rgba(255,255,255,.85)' : C.text,
                       whiteSpace: 'nowrap',
@@ -483,7 +431,7 @@ export default function DashboardPage() {
                     {r.name}
                   </div>
                 </div>
-                <span style={{ fontSize: fs(14), fontWeight: 800, color: dark ? '#fff' : C.text }}>
+                <span style={{ fontSize: fs(16), fontWeight: 800, color: dark ? '#fff' : C.text }}>
                   {r.xp} XP
                 </span>
               </div>
@@ -499,19 +447,19 @@ export default function DashboardPage() {
                   gap: 8,
                 }}
               >
-                <span style={{ fontSize: fs(13), color: dark ? 'rgba(255,255,255,.4)' : C.textMuted, width: 22 }}>
+                <span style={{ fontSize: fs(15), color: dark ? 'rgba(255,255,255,.4)' : C.textMuted, width: 22 }}>
                   #{meEntry.rank}
                 </span>
                 <Av ini={ini} size={22} bg={C.brand} />
-                <span style={{ flex: 1, fontSize: fs(13), color: dark ? 'rgba(255,255,255,.55)' : C.textSub }}>
-                  Kamu
+                <span style={{ flex: 1, fontSize: fs(15), color: dark ? 'rgba(255,255,255,.55)' : C.textSub }}>
+                  {tx.you}
                 </span>
-                <span style={{ fontSize: fs(13), fontWeight: 800, color: C.brand }}>{meEntry.xp} XP</span>
+                <span style={{ fontSize: fs(15), fontWeight: 800, color: dark ? C.text : C.brand }}>{meEntry.xp} XP</span>
               </div>
             )}
             {top3.length === 0 && (
-              <div style={{ color: C.textMuted, fontSize: fs(14), textAlign: 'center', padding: 12 }}>
-                Belum ada data leaderboard
+              <div style={{ color: C.textMuted, fontSize: fs(16), textAlign: 'center', padding: 12 }}>
+                {tx.noLeaderboard}
               </div>
             )}
           </div>

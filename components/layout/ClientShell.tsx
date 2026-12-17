@@ -8,7 +8,7 @@ import { NavPendingProvider } from '@/lib/nav-pending';
 import { useApp } from '@/lib/theme';
 import { usePathname, useRouter } from 'next/navigation';
 
-const PREFETCH_ROUTES = ['/dashboard', '/tka', '/profile'];
+const PREFETCH_ROUTES = ['/home', '/tka/dashboard', '/tka', '/tka/history', '/tka/leaderboard', '/adaptive/dashboard', '/adaptive', '/adaptive/history', '/adaptive/leaderboard', '/profile'];
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const { C } = useApp();
@@ -23,7 +23,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   }, [pathname, router]);
   // The quiz session screen owns its own chrome (back arrow, time bar, etc.)
   // so we hide the global top bars on mobile/tablet to avoid double headers.
-  const isQuizSession = !!pathname && /^\/tka\/(practice|tryout)\/[^/]+/.test(pathname);
+  const isQuizSession = !!pathname && /^\/(tka\/(practice|tryout)\/[^/]+|adaptive\/\d+)/.test(pathname);
 
   const pageContent = (
     <AnimatePresence mode="wait" initial={false}>
@@ -88,7 +88,8 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
           {pageContent}
         </div>
-        <BottomNav />
+        {/* The launcher sits above the modules, so it has no module menu */}
+        {pathname !== '/home' && <BottomNav />}
       </div>
     );
   }

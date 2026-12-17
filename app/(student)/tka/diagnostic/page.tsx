@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { isAnswered } from '@/lib/tka/core';
 
 
 interface ClientItem {
@@ -18,6 +20,7 @@ type Phase = 'loading' | 'quiz' | 'done';
 
 export default function TkaDiagnosticPage() {
   const { C, t, fs } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
 
@@ -27,6 +30,10 @@ export default function TkaDiagnosticPage() {
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [currentIdx, setCurrentIdx] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const started = useRef(false);
+  // Saves go out one after another, so an older answer never lands after a newer one
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [result, setResult] = useState<{
     scorePct: number;
     correctItems: number;
@@ -35,6 +42,8 @@ export default function TkaDiagnosticPage() {
   } | null>(null);
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     (async () => {
       try {
         const res = await fetch('/api/tka/diagnostic/start', { method: 'POST' });
@@ -44,9 +53,14 @@ export default function TkaDiagnosticPage() {
           router.back();
           return;
         }
-        const data = await res.json() as { sessionId: string; items: ClientItem[] };
+        const data = await res.json() as { sessionId: string; items: ClientItem[]; answers?: Record<string, unknown> };
+        const saved = data.answers ?? {};
         setSessionId(data.sessionId);
         setItems(data.items);
+        setAnswers(saved);
+        // A resumed test opens at the first question still to be answered
+        const next = data.items.findIndex((i) => !isAnswered(saved[i.id]));
+        setCurrentIdx(next === -1 ? data.items.length - 1 : next);
         setPhase('quiz');
       } catch {
         router.back();
@@ -54,46 +68,54 @@ export default function TkaDiagnosticPage() {
     })();
   }, []);
 
-  const setAnswer = useCallback(async (itemId: string, answer: unknown) => {
+  const setAnswer = useCallback((itemId: string, answer: unknown) => {
     setAnswers((prev) => ({ ...prev, [itemId]: answer }));
     // Autosave
     if (!sessionId) return;
-    try {
-      await fetch('/api/tka/diagnostic/answer', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, itemId, answer }),
-      });
-    } catch {
-      // silent
-    }
+    saveQueue.current = saveQueue.current.then(async () => {
+      try {
+        await fetch('/api/tka/diagnostic/answer', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, itemId, answer }),
+          keepalive: true, // still goes out when the page is being closed
+        });
+      } catch {
+        // Submitting sends every answer again, so a failed save loses nothing
+      }
+    });
   }, [sessionId]);
 
   const handleSubmit = useCallback(async () => {
     if (submitting) return;
     setSubmitting(true);
+    setSubmitError(null);
     try {
       const res = await fetch('/api/tka/diagnostic/end', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId }),
+        body: JSON.stringify({ sessionId, answers }),
       });
+      if (!res.ok) {
+        setSubmitError(res.status === 404 ? tx.sessionExpired : tx.submitFailed);
+        return;
+      }
       const data = await res.json() as typeof result;
       setResult(data);
       setPhase('done');
     } catch {
-      // silent
+      setSubmitError(tx.submitFailed);
     } finally {
       setSubmitting(false);
     }
-  }, [sessionId, submitting]);
+  }, [sessionId, submitting, answers, tx]);
 
   const item = items[currentIdx];
-  const answeredCount = Object.values(answers).filter((a) => a !== null && a !== undefined).length;
+  const answeredCount = Object.values(answers).filter(isAnswered).length;
 
   if (phase === 'loading') {
     return (
-      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(14) }}>
+      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(16) }}>
         {t.loading}
       </div>
     );
@@ -103,16 +125,16 @@ export default function TkaDiagnosticPage() {
     return (
       <div style={{ padding: 32, maxWidth: 480, margin: '0 auto', textAlign: 'center' }}>
         <div style={{ fontSize: 48, marginBottom: 16 }}>🧪</div>
-        <h2 style={{ fontSize: fs(20), fontWeight: 800, color: C.text, marginBottom: 8 }}>
-          Diagnostik Selesai!
+        <h2 style={{ fontSize: fs(24), fontWeight: 800, color: C.text, marginBottom: 8 }}>
+          {tx.diagnosticDone}
         </h2>
-        <div style={{ fontSize: fs(14), color: C.textSub, marginBottom: 20 }}>
-          {result.correctItems}/{result.totalItems} benar · {result.scorePct.toFixed(1)}%
+        <div style={{ fontSize: fs(16), color: C.textSub, marginBottom: 20 }}>
+          {result.correctItems}/{result.totalItems} {tx.correctCount} · {result.scorePct.toFixed(1)}%
         </div>
         {result.weakestGroups.length > 0 && (
           <div
             style={{
-              background: '#fef9c3',
+              background: C.amberLight,
               border: '1.5px solid #fde68a',
               borderRadius: 12,
               padding: '14px 16px',
@@ -120,11 +142,11 @@ export default function TkaDiagnosticPage() {
               textAlign: 'left',
             }}
           >
-            <div style={{ fontSize: fs(13), fontWeight: 700, color: '#92400e', marginBottom: 8 }}>
+            <div style={{ fontSize: fs(15), fontWeight: 700, color: C.amber, marginBottom: 8 }}>
               {t.tkaWeakSkills}:
             </div>
             {result.weakestGroups.map((g) => (
-              <div key={g.id} style={{ fontSize: fs(13), color: '#78350f', marginBottom: 4 }}>
+              <div key={g.id} style={{ fontSize: fs(15), color: C.text, marginBottom: 4 }}>
                 • {g.name}
               </div>
             ))}
@@ -138,12 +160,12 @@ export default function TkaDiagnosticPage() {
             border: 'none',
             borderRadius: 10,
             padding: '12px 24px',
-            fontSize: fs(14),
+            fontSize: fs(16),
             fontWeight: 700,
             cursor: 'pointer',
           }}
         >
-          Kembali ke Peta
+          {tx.backToMap}
         </button>
       </div>
     );
@@ -155,11 +177,11 @@ export default function TkaDiagnosticPage() {
     <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 24px', maxWidth: 680, margin: '0 auto' }}>
       {/* Header */}
       <div style={{ marginBottom: 16 }}>
-        <h1 style={{ fontSize: fs(18), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
+        <h1 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>
           {t.tkaDiagnostic}
         </h1>
-        <div style={{ fontSize: fs(12), color: C.textSub }}>
-          Soal {currentIdx + 1} dari {items.length} · {answeredCount} dijawab
+        <div style={{ fontSize: fs(14), color: C.textSub }}>
+          {tx.questionOf(currentIdx + 1, items.length)} · {answeredCount} {tx.answered}
         </div>
       </div>
 
@@ -186,7 +208,7 @@ export default function TkaDiagnosticPage() {
           marginBottom: 16,
         }}
       >
-        <span dangerouslySetInnerHTML={{ __html: item.stemHtml }} style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7 }} />
+        <span dangerouslySetInnerHTML={{ __html: item.stemHtml }} style={{ fontSize: fs(17), color: C.text, lineHeight: 1.7 }} />
       </div>
 
       {/* Options */}
@@ -203,13 +225,13 @@ export default function TkaDiagnosticPage() {
                   if (item.itemType === 'multi') {
                     const prev = Array.isArray(answers[item.id]) ? (answers[item.id] as string[]) : [];
                     const next = sel ? prev.filter((k) => k !== opt.key) : [...prev, opt.key];
-                    void setAnswer(item.id, next);
+                    setAnswer(item.id, next);
                   } else {
-                    void setAnswer(item.id, opt.key);
+                    setAnswer(item.id, opt.key);
                   }
                 }}
                 style={{
-                  background: sel ? '#ede9fe' : C.surface2,
+                  background: sel ? C.brandLight : C.surface2,
                   border: `1.5px solid ${sel ? '#a78bfa' : C.border}`,
                   borderRadius: 10,
                   padding: '12px 16px',
@@ -222,7 +244,7 @@ export default function TkaDiagnosticPage() {
                 <span style={{ fontWeight: 700, color: sel ? '#6366f1' : C.textSub, flexShrink: 0 }}>
                   {opt.key}.
                 </span>
-                <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(14), color: C.text }} />
+                <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(16), color: C.text }} />
               </button>
             );
           })}
@@ -233,14 +255,14 @@ export default function TkaDiagnosticPage() {
         <input
           type={item.itemType === 'numeric' ? 'number' : 'text'}
           value={typeof answers[item.id] === 'string' || typeof answers[item.id] === 'number' ? String(answers[item.id]) : ''}
-          onChange={(e) => void setAnswer(item.id, e.target.value)}
+          onChange={(e) => setAnswer(item.id, e.target.value)}
           placeholder={t.typePlaceholder}
           style={{
             width: '100%',
             border: `1.5px solid ${C.border}`,
             borderRadius: 10,
             padding: '12px 16px',
-            fontSize: fs(15),
+            fontSize: fs(17),
             color: C.text,
             background: C.surface2,
             marginBottom: 16,
@@ -260,12 +282,12 @@ export default function TkaDiagnosticPage() {
             border: `1px solid ${C.border}`,
             borderRadius: 10,
             padding: '10px',
-            fontSize: fs(13),
+            fontSize: fs(15),
             color: C.textSub,
             cursor: currentIdx === 0 ? 'default' : 'pointer',
           }}
         >
-          ← Sebelumnya
+          ← {tx.previous}
         </button>
         {currentIdx < items.length - 1 ? (
           <button
@@ -277,12 +299,12 @@ export default function TkaDiagnosticPage() {
               border: 'none',
               borderRadius: 10,
               padding: '10px',
-              fontSize: fs(13),
+              fontSize: fs(15),
               fontWeight: 700,
               cursor: 'pointer',
             }}
           >
-            Berikutnya →
+            {tx.next} →
           </button>
         ) : (
           <button
@@ -295,15 +317,32 @@ export default function TkaDiagnosticPage() {
               border: 'none',
               borderRadius: 10,
               padding: '10px',
-              fontSize: fs(13),
+              fontSize: fs(15),
               fontWeight: 700,
               cursor: 'pointer',
             }}
           >
-            {submitting ? '...' : 'Selesai & Kirim'}
+            {submitting ? '...' : tx.finishAndSubmit}
           </button>
         )}
       </div>
+
+      {submitError && (
+        <div
+          role="alert"
+          style={{
+            background: C.redLight,
+            color: C.red,
+            borderRadius: 10,
+            padding: '12px 16px',
+            marginBottom: 16,
+            fontSize: fs(15),
+            lineHeight: 1.45,
+          }}
+        >
+          {submitError}
+        </div>
+      )}
 
       {/* Quick submit button when all answered */}
       {answeredCount >= items.length && currentIdx < items.length - 1 && (
@@ -317,12 +356,12 @@ export default function TkaDiagnosticPage() {
             border: 'none',
             borderRadius: 10,
             padding: '12px',
-            fontSize: fs(14),
+            fontSize: fs(16),
             fontWeight: 700,
             cursor: 'pointer',
           }}
         >
-          Semua Dijawab — Kirim Sekarang
+          {tx.allAnsweredSubmit}
         </button>
       )}
     </div>

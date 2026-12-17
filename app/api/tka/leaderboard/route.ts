@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { query } from '@/lib/db';
 import { redis } from '@/lib/redis';
+import { leaderboardFromDb } from '@/lib/tka/leaderboard';
 import { TKA_LB_KEY } from '@/lib/tka/redis-keys';
 
 export async function GET(req: NextRequest) {
@@ -23,12 +24,20 @@ export async function GET(req: NextRequest) {
   const { enrollment_id, run_id } = enrRows[0];
   const lbKey = TKA_LB_KEY(run_id);
 
-  // Get top 20 from Redis ZSET
-  const top20Raw = await redis.zrange(lbKey, 0, 19, { rev: true, withScores: true });
+  let top20Raw: unknown = null;
+  let myRank: number | null = null;
+  let myScore: number | null = null;
+  try {
+    // Get top 20 from Redis ZSET
+    top20Raw = await redis.zrange(lbKey, 0, 19, { rev: true, withScores: true });
 
-  // Also get this student's rank if not in top 20
-  const myRank = await redis.zrevrank(lbKey, String(enrollment_id));
-  const myScore = await redis.zscore(lbKey, String(enrollment_id));
+    // Also get this student's rank if not in top 20
+    myRank = await redis.zrevrank(lbKey, String(enrollment_id));
+    myScore = await redis.zscore(lbKey, String(enrollment_id));
+  } catch (e) {
+    console.error('[tka/leaderboard] Redis error, using the database:', e);
+    top20Raw = null;
+  }
 
   // Parse entries
   const entries: { enrollmentId: number; xp: number }[] = [];
@@ -40,6 +49,14 @@ export async function GET(req: NextRequest) {
         xp: parseFloat(String(top20Raw[i + 1])),
       });
     }
+  }
+
+  if (entries.length === 0) {
+    const rows = await leaderboardFromDb(run_id, enrollment_id, 20);
+    entries.push(...rows.filter((r) => r.rank <= 20).map(({ enrollmentId, xp }) => ({ enrollmentId, xp })));
+    const me = rows.find((r) => r.enrollmentId === enrollment_id);
+    myRank = me ? me.rank - 1 : null;
+    myScore = me?.xp ?? null;
   }
 
   // Enrich with student names

@@ -3,19 +3,22 @@
 import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { LOGIN_COPY, type LoginCopy, type LoginLocale } from './copy';
 
 interface LoginFormProps {
-  variant: 'desktop' | 'mobile';
+  locale: LoginLocale;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const ERROR_MESSAGES: Record<string, string> = {
-  CredentialsSignin:      'Email atau password salah.',
-  TooManyAttempts:        'Terlalu banyak percobaan. Coba lagi dalam 15 menit.',
-  OAuthAccountNotLinked:  'Akun ini terdaftar dengan metode lain.',
-  default:                'Login gagal. Coba lagi.',
-};
+function errorMessage(code: string, errors: LoginCopy['errors']): string {
+  switch (code) {
+    case 'CredentialsSignin':     return errors.credentials;
+    case 'TooManyAttempts':       return errors.tooManyAttempts;
+    case 'OAuthAccountNotLinked': return errors.accountNotLinked;
+    default:                      return errors.default;
+  }
+}
 
 function EyeIcon({ open }: { open: boolean }) {
   return open ? (
@@ -50,7 +53,8 @@ function ArrowIcon() {
   );
 }
 
-export function LoginForm({ variant }: LoginFormProps) {
+export function LoginForm({ locale }: LoginFormProps) {
+  const t        = LOGIN_COPY[locale];
   const params   = useSearchParams();
   const urlError = params.get('error');
 
@@ -60,13 +64,13 @@ export function LoginForm({ variant }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading,      setLoading]      = useState(false);
   const [error,        setError]        = useState<string | null>(
-    urlError ? (ERROR_MESSAGES[urlError] ?? ERROR_MESSAGES.default) : null
+    urlError ? errorMessage(urlError, t.errors) : null
   );
 
   const emailValid = EMAIL_RE.test(email);
   const canSubmit  = emailValid && password.length > 0 && !loading;
 
-  const handleGoogleSignIn = () => signIn('google', { callbackUrl: '/dashboard' });
+  const handleGoogleSignIn = () => signIn('google', { callbackUrl: '/home' });
 
   const handleCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,109 +81,34 @@ export function LoginForm({ variant }: LoginFormProps) {
       email: email.trim().toLowerCase(),
       password,
       redirect: false,
-      callbackUrl: '/dashboard',
+      callbackUrl: '/home',
     });
     setLoading(false);
-    if (!res) { setError(ERROR_MESSAGES.default); return; }
+    if (!res) { setError(t.errors.default); return; }
     if (res.error) {
-      setError(ERROR_MESSAGES[res.error] ?? `Login gagal (${res.error})`);
+      setError(errorMessage(res.error, t.errors));
     } else if (res.ok) {
-      window.location.replace('/dashboard');
+      window.location.replace('/home');
     } else {
-      setError(`Login gagal (status: ${res.status})`);
+      setError(t.errors.default);
     }
   };
 
-  // ── MOBILE ──────────────────────────────────────────────────────────────
-  if (variant === 'mobile') {
-    if (showCredentials) {
-      return (
-        <div className="w-full space-y-4">
-          <button
-            onClick={() => { setShowCredentials(false); setError(null); }}
-            className="flex items-center gap-1 text-white/70 text-sm hover:text-white transition-colors mb-2"
-          >
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 12H5M12 19l-7-7 7-7"/>
-            </svg>
-            Kembali
-          </button>
-
-          {error && (
-            <div className="text-sm text-red-200 bg-white/10 rounded-xl px-4 py-3 text-center">{error}</div>
-          )}
-
-          <form onSubmit={handleCredentials} className="space-y-3" noValidate>
-            <input
-              type="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              placeholder="Email"
-              autoComplete="email"
-              autoFocus
-              className="w-full px-4 py-3 rounded-full bg-white text-[#0F172A] text-sm placeholder-[#94A3B8] outline-none focus:ring-2 focus:ring-white/50"
-            />
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="Password"
-                autoComplete="current-password"
-                className="w-full px-4 py-3 pr-11 rounded-full bg-white text-[#0F172A] text-sm placeholder-[#94A3B8] outline-none focus:ring-2 focus:ring-white/50"
-              />
-              <button type="button" onClick={() => setShowPassword(v => !v)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#0F172A] transition-colors" tabIndex={-1}>
-                <EyeIcon open={showPassword} />
-              </button>
-            </div>
-            <button type="submit" disabled={!canSubmit}
-              className="w-full flex items-center justify-center gap-2 px-6 py-4 bg-white rounded-full shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-              <span className="text-base font-medium text-[#0F172A]">{loading ? 'Masuk...' : 'Masuk'}</span>
-            </button>
-          </form>
-        </div>
-      );
-    }
-
-    return (
-      <div className="w-full space-y-4">
-        {error && (
-          <div className="text-sm text-red-200 bg-white/10 rounded-xl px-4 py-3 text-center">{error}</div>
-        )}
-
-        <button onClick={handleGoogleSignIn}
-          className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-white rounded-full shadow-lg hover:shadow-xl transition-all">
-          <GoogleIcon />
-          <span className="text-base font-semibold text-[#0F172A]">Masuk dengan SSO Google</span>
-        </button>
-
-        <p className="text-white/60 text-xs text-center">Masuk otomatis dengan akun student atau parent</p>
-
-        <button onClick={() => setShowCredentials(true)}
-          className="w-full flex items-center justify-center gap-2 text-white/80 hover:text-white text-sm font-medium mt-4 transition-colors py-2">
-          Masuk dengan username &amp; password <ArrowIcon />
-        </button>
-      </div>
-    );
-  }
-
-  // ── DESKTOP ──────────────────────────────────────────────────────────────
   if (showCredentials) {
     return (
       <div className="w-full space-y-4">
         <button
           onClick={() => { setShowCredentials(false); setError(null); }}
-          className="flex items-center gap-1 text-[#94A3B8] text-sm hover:text-[#475569] transition-colors mb-1"
+          className="flex items-center gap-1 text-white/70 text-sm hover:text-white transition-colors mb-2"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7"/>
           </svg>
-          Kembali
+          {t.back}
         </button>
 
         {error && (
-          <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-center">{error}</div>
+          <div className="text-sm text-red-200 bg-white/10 rounded-xl px-4 py-3 text-center">{error}</div>
         )}
 
         <form onSubmit={handleCredentials} className="space-y-3" noValidate>
@@ -191,10 +120,10 @@ export function LoginForm({ variant }: LoginFormProps) {
               placeholder="Email"
               autoComplete="email"
               autoFocus
-              className="w-full px-4 py-3 border border-[#E2E8F0] rounded-xl text-sm text-[#0F172A] placeholder-[#94A3B8] outline-none focus:ring-2 focus:ring-[#6366F1]/30 focus:border-[#6366F1]"
+              className="w-full px-4 py-3 rounded-full bg-white text-[#0F172A] text-sm placeholder-[#94A3B8] outline-none focus:ring-2 focus:ring-white/50"
             />
             {email.length > 0 && !emailValid && (
-              <p className="text-xs text-red-500 mt-1 ml-1">Format email tidak valid.</p>
+              <p className="text-xs text-white/80 mt-1.5 ml-4">{t.invalidEmail}</p>
             )}
           </div>
           <div className="relative">
@@ -202,18 +131,18 @@ export function LoginForm({ variant }: LoginFormProps) {
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={e => setPassword(e.target.value)}
-              placeholder="Password"
+              placeholder={t.password}
               autoComplete="current-password"
-              className="w-full px-4 py-3 pr-11 border border-[#E2E8F0] rounded-xl text-sm text-[#0F172A] placeholder-[#94A3B8] outline-none focus:ring-2 focus:ring-[#6366F1]/30 focus:border-[#6366F1]"
+              className="w-full px-4 py-3 pr-11 rounded-full bg-white text-[#0F172A] text-sm placeholder-[#94A3B8] outline-none focus:ring-2 focus:ring-white/50"
             />
             <button type="button" onClick={() => setShowPassword(v => !v)}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#475569] transition-colors" tabIndex={-1}>
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#0F172A] transition-colors" tabIndex={-1}>
               <EyeIcon open={showPassword} />
             </button>
           </div>
           <button type="submit" disabled={!canSubmit}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#6366F1] text-white rounded-full text-sm font-medium hover:bg-[#4F46E5] transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-            {loading ? 'Masuk...' : 'Masuk'}
+            className="w-full h-12 flex items-center justify-center gap-2 px-6 bg-white rounded-full shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+            <span className="text-[15px] leading-none font-semibold text-[#0F172A]">{loading ? t.submitting : t.submit}</span>
           </button>
         </form>
       </div>
@@ -221,22 +150,22 @@ export function LoginForm({ variant }: LoginFormProps) {
   }
 
   return (
-    <div className="w-full space-y-5">
+    <div className="w-full space-y-4">
       {error && (
-        <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-center">{error}</div>
+        <div className="text-sm text-red-200 bg-white/10 rounded-xl px-4 py-3 text-center">{error}</div>
       )}
 
       <button onClick={handleGoogleSignIn}
-        className="w-full flex items-center justify-center gap-3 px-4 py-3.5 bg-white border-2 border-[#E2E8F0] rounded-full hover:bg-[#F8FAFC] hover:border-[#CBD5E1] transition-all shadow-sm">
+        className="w-full h-12 flex items-center justify-center gap-3 px-6 bg-white rounded-full shadow-lg hover:shadow-xl transition-all">
         <GoogleIcon />
-        <span className="text-sm font-semibold text-[#0F172A]">Masuk dengan SSO Google</span>
+        <span className="text-[15px] leading-none font-semibold text-[#0F172A]">{t.google}</span>
       </button>
 
-      <p className="text-[#94A3B8] text-xs text-center">Masuk otomatis dengan akun student atau parent</p>
+      <p className="text-white/60 text-xs text-center">{t.googleHint}</p>
 
       <button onClick={() => setShowCredentials(true)}
-        className="w-full flex items-center justify-center gap-2 text-[#6366F1] hover:text-[#4F46E5] text-sm font-medium transition-colors py-1">
-        Masuk dengan username &amp; password <ArrowIcon />
+        className="w-full flex items-center justify-center gap-2 text-white/80 hover:text-white text-sm font-medium mt-4 transition-colors py-2">
+        {t.useCredentials} <ArrowIcon />
       </button>
     </div>
   );

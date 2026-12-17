@@ -1,5 +1,6 @@
 'use client';
 
+import { useStudentCopy } from '@/lib/student-copy';
 import React from 'react';
 
 export default function StudentError({
@@ -9,6 +10,7 @@ export default function StudentError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const tx = useStudentCopy();
   return (
     <div
       style={{
@@ -32,8 +34,8 @@ export default function StudentError({
         }}
       >
         {/internal server error/i.test(error.message || '')
-          ? 'Terjadi kesalahan. Coba lagi.'
-          : error.message || 'Terjadi kesalahan'}
+          ? tx.errorRetry
+          : error.message || tx.errorGeneric}
       </div>
       <button
         onClick={reset}
@@ -49,7 +51,7 @@ export default function StudentError({
           fontFamily: 'inherit',
         }}
       >
-        Coba lagi
+        {tx.tryAgain}
       </button>
     </div>
   );

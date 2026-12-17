@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, use } from 'react';
 import { useRouter } from 'next/navigation';
+import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
@@ -30,6 +31,7 @@ type LoadPhase = 'loading' | 'quiz' | 'done';
 export default function TkaPracticePage({ params }: { params: Promise<{ setId: string }> }) {
   const { setId } = use(params);
   const { C, t, fs } = useApp();
+  const tx = useStudentCopy();
   const bp = useBreakpoint();
   const router = useRouter();
 
@@ -122,7 +124,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
 
   if (loadPhase === 'loading') {
     return (
-      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(14) }}>
+      <div style={{ padding: 32, textAlign: 'center', color: C.textSub, fontSize: fs(16) }}>
         {t.loading}
       </div>
     );
@@ -140,11 +142,11 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
         }}
       >
         <div style={{ fontSize: 64, marginBottom: 16 }}>{starEmojis[result.stars] || '🎯'}</div>
-        <h2 style={{ fontSize: fs(22), fontWeight: 800, color: C.text, marginBottom: 8 }}>
+        <h2 style={{ fontSize: fs(24), fontWeight: 800, color: C.text, marginBottom: 8 }}>
           {t.tkaSessionDone}
         </h2>
-        <div style={{ fontSize: fs(14), color: C.textSub, marginBottom: 24 }}>
-          {result.correctItems} / {result.totalItems} benar · {result.scorePct.toFixed(1)}%
+        <div style={{ fontSize: fs(16), color: C.textSub, marginBottom: 24 }}>
+          {result.correctItems} / {result.totalItems} {tx.correctCount} · {result.scorePct.toFixed(1)}%
         </div>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
           <button
@@ -154,7 +156,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               padding: '10px 20px',
-              fontSize: fs(13),
+              fontSize: fs(15),
               fontWeight: 600,
               cursor: 'pointer',
               color: C.text,
@@ -170,7 +172,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
               border: 'none',
               borderRadius: 10,
               padding: '10px 20px',
-              fontSize: fs(13),
+              fontSize: fs(15),
               fontWeight: 700,
               cursor: 'pointer',
             }}
@@ -196,7 +198,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, position: 'sticky', top: 0, background: C.bg, zIndex: 10, padding: '8px 0' }}>
         <button
           onClick={() => router.back()}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(13) }}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(15) }}
         >
           ✕
         </button>
@@ -211,13 +213,13 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
             }}
           />
         </div>
-        <div style={{ fontSize: fs(12), color: C.textSub, flexShrink: 0 }}>
-          {submittedCount}/{totalCount} dijawab
+        <div style={{ fontSize: fs(14), color: C.textSub, flexShrink: 0 }}>
+          {submittedCount}/{totalCount} {tx.answered}
         </div>
       </div>
 
       {/* Set name */}
-      <div style={{ fontSize: fs(14), fontWeight: 700, color: C.textSub, marginBottom: 20 }}>
+      <div style={{ fontSize: fs(16), fontWeight: 700, color: C.textSub, marginBottom: 20 }}>
         {setName}
       </div>
 
@@ -243,8 +245,8 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
               }}
             >
               {/* Question number */}
-              <div style={{ fontSize: fs(12), color: C.textMuted, fontWeight: 600, marginBottom: 8 }}>
-                Soal {idx + 1}
+              <div style={{ fontSize: fs(14), color: C.textMuted, fontWeight: 600, marginBottom: 8 }}>
+                {tx.questionNo(idx + 1)}
               </div>
 
               {/* Stem */}
@@ -256,7 +258,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                   marginBottom: 14,
                 }}
               >
-                <span dangerouslySetInnerHTML={{ __html: item.stemHtml }} style={{ fontSize: fs(15), color: C.text, lineHeight: 1.7 }} />
+                <span dangerouslySetInnerHTML={{ __html: item.stemHtml }} style={{ fontSize: fs(17), color: C.text, lineHeight: 1.7 }} />
               </div>
 
               {/* MC / multi options */}
@@ -283,10 +285,10 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                       const isCorrectOpt = Array.isArray(ca)
                         ? (ca as string[]).includes(opt.key)
                         : ca === opt.key;
-                      if (isCorrectOpt) { bg = '#ecfdf5'; border = '#6ee7b7'; textColor = '#059669'; }
-                      else if (selected) { bg = '#fef2f2'; border = '#fca5a5'; textColor = '#dc2626'; }
+                      if (isCorrectOpt) { bg = C.greenLight; border = '#6ee7b7'; textColor = C.green; }
+                      else if (selected) { bg = C.redLight; border = '#fca5a5'; textColor = C.red; }
                     } else if (selected) {
-                      bg = '#ede9fe'; border = '#a78bfa';
+                      bg = C.brandLight; border = '#a78bfa';
                     }
 
                     return (
@@ -317,10 +319,10 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                           alignItems: 'center',
                         }}
                       >
-                        <span style={{ fontWeight: 700, color: textColor, flexShrink: 0, fontSize: fs(14) }}>
+                        <span style={{ fontWeight: 700, color: textColor, flexShrink: 0, fontSize: fs(16) }}>
                           {opt.key}.
                         </span>
-                        <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(14), color: textColor, lineHeight: 1.5 }} />
+                        <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ fontSize: fs(16), color: textColor, lineHeight: 1.5 }} />
                       </button>
                     );
                   })}
@@ -340,7 +342,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                     border: `1.5px solid ${C.border}`,
                     borderRadius: 10,
                     padding: '12px 16px',
-                    fontSize: fs(15),
+                    fontSize: fs(17),
                     color: C.text,
                     background: C.surface2,
                     marginBottom: 14,
@@ -369,7 +371,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                           alignItems: 'center',
                         }}
                       >
-                        <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ flex: 1, fontSize: fs(14), color: C.text }} />
+                        <span dangerouslySetInnerHTML={{ __html: opt.textHtml }} style={{ flex: 1, fontSize: fs(16), color: C.text }} />
                         <div style={{ display: 'flex', gap: 6 }}>
                           {(['true', 'false'] as const).map((val) => {
                             const isVal = val === 'true';
@@ -388,14 +390,14 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                                   padding: '4px 10px',
                                   borderRadius: 6,
                                   border: `1.5px solid ${sel ? '#6366f1' : C.border}`,
-                                  background: sel ? '#ede9fe' : C.surface,
+                                  background: sel ? C.brandLight : C.surface,
                                   color: sel ? '#6366f1' : C.textSub,
                                   fontWeight: 700,
-                                  fontSize: fs(12),
+                                  fontSize: fs(14),
                                   cursor: isSubmitted ? 'default' : 'pointer',
                                 }}
                               >
-                                {isVal ? 'B' : 'S'}
+                                {isVal ? tx.trueShort : tx.falseShort}
                               </button>
                             );
                           })}
@@ -410,14 +412,14 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
               {isSubmitted && fb && (
                 <div
                   style={{
-                    background: fb.isCorrect ? '#ecfdf5' : '#fef2f2',
+                    background: fb.isCorrect ? C.greenLight : C.redLight,
                     border: `1.5px solid ${fb.isCorrect ? '#6ee7b7' : '#fca5a5'}`,
                     borderRadius: 10,
                     padding: '12px 14px',
                     marginBottom: 12,
                   }}
                 >
-                  <div style={{ fontSize: fs(14), fontWeight: 800, color: fb.isCorrect ? '#059669' : '#dc2626', marginBottom: 4 }}>
+                  <div style={{ fontSize: fs(16), fontWeight: 800, color: fb.isCorrect ? C.green : C.red, marginBottom: 4 }}>
                     {fb.isCorrect ? t.tkaCorrect : t.tkaWrong}
                   </div>
                   {!fb.isCorrect && (() => {
@@ -432,8 +434,8 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                       ? item.options.find((o) => o.key.toUpperCase() === displayKey.toUpperCase())
                       : null;
                     return (
-                      <div style={{ fontSize: fs(13), color: C.text, marginBottom: 6 }}>
-                        Jawaban benar: <strong>{displayKey}</strong>
+                      <div style={{ fontSize: fs(15), color: C.text, marginBottom: 6 }}>
+                        {tx.correctAnswer}: <strong>{displayKey}</strong>
                         {correctOpt?.textHtml && (
                           <span>. <span dangerouslySetInnerHTML={{ __html: correctOpt.textHtml }} /></span>
                         )}
@@ -444,9 +446,9 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                     <>
                       <button
                         onClick={() => setShowSteps((s) => ({ ...s, [item.id]: !s[item.id] }))}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', fontSize: fs(12), fontWeight: 600, padding: 0 }}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', fontSize: fs(14), fontWeight: 600, padding: 0 }}
                       >
-                        {showSteps[item.id] ? '▲ Sembunyikan pembahasan' : '▼ Lihat pembahasan'}
+                        {showSteps[item.id] ? `▲ ${tx.hideSolution}` : `▼ ${tx.showSolution}`}
                       </button>
                       {showSteps[item.id] && (
                         <div style={{ marginTop: 10 }}>
@@ -454,10 +456,10 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                             const text = typeof s === 'string' ? s : (s.html || s.content || s.step || '');
                             return (
                               <div key={si} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-                                <span style={{ fontSize: fs(11), fontWeight: 700, color: C.textSub, flexShrink: 0, minWidth: 20 }}>
+                                <span style={{ fontSize: fs(13), fontWeight: 700, color: C.textSub, flexShrink: 0, minWidth: 20 }}>
                                   {si + 1}.
                                 </span>
-                                <span dangerouslySetInnerHTML={{ __html: text }} style={{ fontSize: fs(13), color: C.text, lineHeight: 1.6 }} />
+                                <span dangerouslySetInnerHTML={{ __html: text }} style={{ fontSize: fs(15), color: C.text, lineHeight: 1.6 }} />
                               </div>
                             );
                           })}
@@ -479,12 +481,12 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
                     color: (ans === undefined || ans === null) ? C.textSub : '#fff',
                     border: 'none',
                     borderRadius: 10,
-                    fontSize: fs(13),
+                    fontSize: fs(15),
                     fontWeight: 700,
                     cursor: (ans === undefined || ans === null) ? 'default' : 'pointer',
                   }}
                 >
-                  {isSubmittingThis ? '...' : 'Periksa'}
+                  {isSubmittingThis ? '...' : tx.check}
                 </button>
               )}
             </div>
@@ -504,13 +506,13 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
             border: 'none',
             borderRadius: 12,
             padding: '16px',
-            fontSize: fs(16),
+            fontSize: fs(18),
             fontWeight: 700,
             cursor: allSubmitted ? 'pointer' : 'default',
             transition: 'background 0.2s',
           }}
         >
-          {ending ? 'Memproses...' : allSubmitted ? 'Selesai & Lihat Hasil' : `Jawab semua soal dulu (${submittedCount}/${totalCount})`}
+          {ending ? tx.processing : allSubmitted ? tx.finishAndView : tx.answerAllFirst(submittedCount, totalCount)}
         </button>
       </div>
     </div>

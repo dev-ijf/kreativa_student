@@ -13,6 +13,7 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 import { TKA_SESSION_KEY, TKA_SESSION_TTL } from '@/lib/tka/redis-keys';
+import { loadAnswers } from '@/lib/tka/session-answers';
 import { randomUUID } from 'crypto';
 
 export async function POST(
@@ -84,7 +85,7 @@ export async function POST(
           void _answerJson; void _stepsJson;
           return clientItem;
         }),
-        answers: state.answers,
+        answers: { ...state.answers, ...(await loadAnswers(existing.id)) },
         durationMin: sched.duration_min,
         totalItems: sched.total_items,
         isResume: true,

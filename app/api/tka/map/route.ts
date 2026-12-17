@@ -46,12 +46,13 @@ export async function GET(req: NextRequest) {
        COUNT(DISTINCT CASE WHEN dc.enrollment_id IS NOT NULL THEN ps.id END) AS done_sets,
        MAX(dc.stars)                                                    AS best_stars,
        bool_or(ts.id IS NOT NULL)                                       AS has_tryout,
-       bool_or(ts.opens_at <= now() AND ts.closes_at >= now())          AS tryout_open
+       COALESCE(bool_or(ts.opens_at <= now() AND ts.closes_at >= now()), false) AS tryout_open
      FROM tka_weeks w
      LEFT JOIN tka_practice_sets ps ON ps.week_id = w.id AND ps.status = 'published'
      LEFT JOIN tka_day_completions dc
             ON dc.practice_set_id = ps.id AND dc.enrollment_id = $1
-     LEFT JOIN tka_tryout_forms tf ON tf.form_role = 'official'
+     LEFT JOIN tka_tryout_blueprints tb ON tb.week_id = w.id
+     LEFT JOIN tka_tryout_forms tf ON tf.blueprint_id = tb.id AND tf.form_role = 'official'
      LEFT JOIN tka_tryout_schedules ts ON ts.form_id = tf.id AND ts.run_id = $2
      WHERE w.program_id = $3
      GROUP BY w.week_no, w.title, w.legacy_dates_label

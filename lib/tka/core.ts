@@ -93,6 +93,14 @@ export function formatItemForClient(item: TkaItemRaw): ClientItem {
   };
 }
 
+/** Whether the student filled something in; a cleared input or an empty selection does not count. */
+export function isAnswered(answer: unknown): boolean {
+  if (answer === null || answer === undefined) return false;
+  if (typeof answer === 'string') return answer.trim() !== '';
+  if (typeof answer === 'object') return Object.keys(answer).length > 0;
+  return true;
+}
+
 /** Normalize a student answer to a canonical JSON-serializable form */
 export function normalizeAnswer(raw: unknown): unknown {
   if (raw === null || raw === undefined) return null;

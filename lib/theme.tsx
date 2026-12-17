@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { LANG_COOKIE } from '@/lib/lang-cookie';
 import { tintHex, hexToRgba as rgba, darkenHex, isLightColor } from '@/lib/color-utils';
 
 const LANGS = {
@@ -36,7 +37,7 @@ const LANGS = {
     overallLbl: 'OVERALL', ovrLbl: 'OVR',
     skillOverview: 'Gambaran Skill', totalQAnswered: 'Soal Dijawab',
     gradeBand: 'Kelas', nis: 'NIS',
-    tka: 'TKA Prep', tkaMap: 'Peta Belajar', tkaWeek: 'Minggu', tkaGoals: 'Tujuan',
+    tka: 'TKA Master', tkaMap: 'Misi TKA', tkaWeek: 'Minggu', tkaGoals: 'Tujuan',
     tkaLesson: 'Materi', tkaExample: 'Contoh Soal', tkaPractice: 'Latihan Harian',
     tkaTryout: 'Try Out', tkaXP: 'XP', tkaRankLabel: 'Peringkat',
     tkaStreak: 'Hari berturut-turut', tkaStars: 'Bintang',
@@ -51,6 +52,10 @@ const LANGS = {
     tkaTryoutClosed: 'Sudah Tutup', tkaTimeLeft: 'Sisa Waktu',
     tkaXpEarned: 'XP Diperoleh', tkaSessionDone: 'Sesi Selesai!',
     tkaWeakSkills: 'Skill yang perlu dilatih', tkaSchedule: 'Jadwal',
+    moduleLabel: 'Modul', switchModule: 'Ganti Modul', moduleGeneral: 'Beranda',
+    collapseMenu: 'Ciutkan menu', expandMenu: 'Perluas menu',
+    searchMenu: 'Cari menu', menuNotFound: 'Menu tidak ditemukan', closeSearch: 'Tutup pencarian',
+    searchHintMove: 'pilih', searchHintOpen: 'buka', searchHintClose: 'tutup',
     logout: 'Keluar',
     logoutConfirmTitle: 'Keluar dari akun?',
     logoutConfirmDesc: 'Kamu akan keluar dari sesi ini. Lanjutkan?',
@@ -105,7 +110,7 @@ const LANGS = {
     overallLbl: 'OVERALL', ovrLbl: 'OVR',
     skillOverview: 'Skill Overview', totalQAnswered: 'Questions Answered',
     gradeBand: 'Grade', nis: 'NIS',
-    tka: 'TKA Prep', tkaMap: 'Study Map', tkaWeek: 'Week', tkaGoals: 'Goals',
+    tka: 'TKA Master', tkaMap: 'Misi TKA', tkaWeek: 'Week', tkaGoals: 'Goals',
     tkaLesson: 'Material', tkaExample: 'Worked Example', tkaPractice: 'Daily Practice',
     tkaTryout: 'Try Out', tkaXP: 'XP', tkaRankLabel: 'Rank',
     tkaStreak: 'Day streak', tkaStars: 'Stars',
@@ -120,6 +125,10 @@ const LANGS = {
     tkaTryoutClosed: 'Closed', tkaTimeLeft: 'Time Left',
     tkaXpEarned: 'XP Earned', tkaSessionDone: 'Session Complete!',
     tkaWeakSkills: 'Skills to improve', tkaSchedule: 'Schedule',
+    moduleLabel: 'Module', switchModule: 'Switch Module', moduleGeneral: 'Home',
+    collapseMenu: 'Collapse menu', expandMenu: 'Expand menu',
+    searchMenu: 'Search menu', menuNotFound: 'No menu found', closeSearch: 'Close search',
+    searchHintMove: 'select', searchHintOpen: 'open', searchHintClose: 'close',
     logout: 'Logout',
     logoutConfirmTitle: 'Log out?',
     logoutConfirmDesc: 'You will be signed out of this session. Continue?',
@@ -241,6 +250,8 @@ export function makeC(dark: boolean, primaryColor?: string, secondaryColor?: str
 
 interface ThemeContextValue {
   dark: boolean;
+  /** True once the user has picked a mode themselves; until then `dark` is only the app default. */
+  darkChosen: boolean;
   setDark: React.Dispatch<React.SetStateAction<boolean>>;
   lang: LangType;
   setLang: React.Dispatch<React.SetStateAction<LangType>>;
@@ -260,7 +271,13 @@ export function useApp(): ThemeContextValue {
 }
 
 const STORAGE_KEY_DARK = 'kreativa.dark';
-const STORAGE_KEY_LANG = 'kreativa.lang';
+
+function rememberLangChoice(lang: LangType) {
+  document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
+}
+
+const STORAGE_KEY_DARK_CHOSEN = 'kreativa.dark.chosen';
+const LEGACY_KEY_LANG = 'kreativa.lang';
 const STORAGE_KEY_FONT = 'kreativa.fontScale';
 
 const FONT_SCALE_CYCLE: FontScale[] = ['normal', 'large', 'xlarge'];
@@ -276,18 +293,24 @@ export const FONT_SCALE_LABEL: Record<FontScale, string> = {
   xlarge: 'A++',
 };
 
-export function ThemeProvider({ children, primaryColor, secondaryColor }: { children: React.ReactNode; primaryColor?: string; secondaryColor?: string }) {
-  const [dark, setDark] = useState(true);
-  const [lang, setLang] = useState<LangType>('id');
+export function ThemeProvider({ children, initialLang, primaryColor, secondaryColor }: { children: React.ReactNode; initialLang: LangType; primaryColor?: string; secondaryColor?: string }) {
+  const [dark, setDarkState] = useState(true);
+  const [darkChosen, setDarkChosen] = useState(false);
+  const [lang, setLangState] = useState<LangType>(initialLang);
   const [fontScale, setFontScale] = useState<FontScale>('normal');
 
   useEffect(() => {
     try {
       const d = localStorage.getItem(STORAGE_KEY_DARK);
-      if (d === '0') setDark(false);
-      else if (d === '1') setDark(true);
-      const l = localStorage.getItem(STORAGE_KEY_LANG);
-      if (l === 'en' || l === 'id') setLang(l);
+      if (d === '0') setDarkState(false);
+      else if (d === '1') setDarkState(true);
+      if (localStorage.getItem(STORAGE_KEY_DARK_CHOSEN) === '1') setDarkChosen(true);
+      // Older versions saved the language here, including the 'id' default, so only 'en' proves a choice.
+      if (!document.cookie.includes(`${LANG_COOKIE}=`) && localStorage.getItem(LEGACY_KEY_LANG) === 'en') {
+        setLangState('en');
+        rememberLangChoice('en');
+      }
+      localStorage.removeItem(LEGACY_KEY_LANG);
       const f = localStorage.getItem(STORAGE_KEY_FONT);
       if (f === 'normal' || f === 'large' || f === 'xlarge') setFontScale(f);
     } catch {
@@ -299,19 +322,10 @@ export function ThemeProvider({ children, primaryColor, secondaryColor }: { chil
     if (typeof document === 'undefined') return;
     if (dark) document.documentElement.classList.add('dark');
     else document.documentElement.classList.remove('dark');
-    try {
-      localStorage.setItem(STORAGE_KEY_DARK, dark ? '1' : '0');
-    } catch {
-      // ignore
-    }
   }, [dark]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_LANG, lang);
-    } catch {
-      // ignore
-    }
+    document.documentElement.lang = lang;
   }, [lang]);
 
   useEffect(() => {
@@ -322,11 +336,47 @@ export function ThemeProvider({ children, primaryColor, secondaryColor }: { chil
     }
   }, [fontScale]);
 
+  // Every toggle in the app goes through here, so a deliberate choice is told apart from the default
+  const setDark = useCallback<React.Dispatch<React.SetStateAction<boolean>>>(value => {
+    setDarkChosen(true);
+    // Saved here, not in an effect: an effect would write the default over the saved choice on load
+    setDarkState(previous => {
+      const next = typeof value === 'function' ? value(previous) : value;
+      try {
+        localStorage.setItem(STORAGE_KEY_DARK, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  // Every language switch goes through here, so a deliberate choice is told apart from the default
+  const setLang = useCallback<React.Dispatch<React.SetStateAction<LangType>>>(value => {
+    setLangState(previous => {
+      const next = typeof value === 'function' ? value(previous) : value;
+      rememberLangChoice(next);
+      return next;
+    });
+  }, []);
+
+  // The login page stays light until the user picks dark themselves (html.dark.dark-chosen)
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark-chosen', darkChosen);
+    if (!darkChosen) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_DARK_CHOSEN, '1');
+    } catch {
+      // ignore
+    }
+  }, [darkChosen]);
+
   const fs = useCallback((base: number) => fz(base, fontScale), [fontScale]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
       dark,
+      darkChosen,
       setDark,
       lang,
       setLang,
@@ -336,7 +386,7 @@ export function ThemeProvider({ children, primaryColor, secondaryColor }: { chil
       t: LANGS[lang],
       C: makeC(dark, primaryColor, secondaryColor),
     }),
-    [dark, lang, fontScale, fs, primaryColor, secondaryColor]
+    [dark, darkChosen, setDark, lang, setLang, fontScale, fs, primaryColor, secondaryColor]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

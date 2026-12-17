@@ -4,6 +4,7 @@ import { query } from '@/lib/db';
 import { redis } from '@/lib/redis';
 import { formatItemForClient, type TkaItemRaw } from '@/lib/tka/core';
 import { TKA_SESSION_KEY, TKA_SESSION_TTL } from '@/lib/tka/redis-keys';
+import { loadAnswers } from '@/lib/tka/session-answers';
 import { randomUUID } from 'crypto';
 
 const DIAGNOSTIC_COUNT = 30;
@@ -27,6 +28,32 @@ export async function POST(req: NextRequest) {
 
   if (diagnostic_status === 'done') {
     return NextResponse.json({ error: 'Diagnostic already completed' }, { status: 409 });
+  }
+
+  // Continue an unfinished test (e.g. after a refresh) instead of starting over
+  const openRows = await query<{ id: string }>(
+    `SELECT id FROM tka_sessions
+     WHERE enrollment_id = $1 AND mode = 'diagnostic' AND status = 'in_progress'
+     ORDER BY started_at DESC LIMIT 1`,
+    [enrollment_id]
+  );
+  if (openRows.length > 0) {
+    const openId = openRows[0].id;
+    const raw = await redis.get<string>(TKA_SESSION_KEY(openId));
+    const state = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (state && state.studentId === studentId) {
+      return NextResponse.json({
+        sessionId: openId,
+        items: state.items.map((i: Record<string, unknown>) => {
+          const { _answerJson, _stepsJson, ...clientItem } = i;
+          void _answerJson; void _stepsJson;
+          return clientItem;
+        }),
+        answers: { ...state.answers, ...(await loadAnswers(openId)) },
+        totalItems: state.items.length,
+        isResume: true,
+      });
+    }
   }
 
   // Get the diagnostic form (form_role='diagnostic')
@@ -123,6 +150,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     sessionId,
     items: items.map(formatItemForClient),
+    answers: {},
     totalItems: items.length,
   });
 }
