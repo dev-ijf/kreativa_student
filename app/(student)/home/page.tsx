@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { ChevronRight, Flame, LayoutGrid, Play, TrendingDown, TrendingUp, Trophy, X, Zap } from 'lucide-react';
 import { useApp } from '@/lib/theme';
-import { useAppModules, type AppModule } from '@/lib/app-modules';
+import { openExternalModule, useAppModules, type AppModule } from '@/lib/app-modules';
 import { TypedMotivation } from '@/components/ui/TypedMotivation';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -175,8 +175,8 @@ export default function HomePage() {
   );
 
   const moduleIcons = modules.map((m) => {
-    const { href } = m;
-    return moduleIcon(m, href ? () => go(href) : undefined);
+    const { href, external } = m;
+    return moduleIcon(m, href ? () => (external ? openExternalModule(href) : go(href)) : undefined);
   });
 
   const stats = [

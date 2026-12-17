@@ -3,7 +3,7 @@
 import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useNavPending } from '@/lib/nav-pending';
-import { useAppModules } from '@/lib/app-modules';
+import { openExternalModule, useAppModules } from '@/lib/app-modules';
 import { useApp } from '@/lib/theme';
 import { useSidebarCollapsed } from '@/lib/sidebar-collapsed';
 import { useStudentCopy } from '@/lib/student-copy';
@@ -908,7 +908,7 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
           {row('profile', <UserRound size={18} />, t.profile, { onClick: () => go('/profile'), current: pathname === '/profile' })}
           {divider}
           <div style={{ padding: '4px 10px', fontSize: fs(12), fontWeight: 600, color: C.textSub }}>{t.switchModule}</div>
-          {modules.map(({ id, name, Icon, accent, href, match }) =>
+          {modules.map(({ id, name, Icon, accent, href, external, match }) =>
             row(
               id,
               <span
@@ -921,7 +921,7 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
               </span>,
               name,
               href
-                ? { onClick: () => go(href), current: !!match && isActive(pathname, match) }
+                ? { onClick: () => (external ? (setOpen(false), openExternalModule(href)) : go(href)), current: !!match && isActive(pathname, match) }
                 : { badge: tx.comingSoon }
             )
           )}
