@@ -1,7 +1,8 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { LeaveSessionContext } from '@/lib/header-note';
 
 type NavPending = {
   pendingHref: string | null;
@@ -12,6 +13,22 @@ const Ctx = createContext<NavPending>({ pendingHref: null, begin: () => {} });
 
 export function useNavPending() {
   return useContext(Ctx);
+}
+
+/** Opens a menu page. Asks first when that would leave an unfinished TKA practice or try out. */
+export function useOpenPage() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { begin } = useNavPending();
+  const leaveSession = useContext(LeaveSessionContext);
+  return (href: string) => {
+    // Pending state only clears when the path changes, so never begin for the current page
+    if (pathname === href) return;
+    leaveSession(() => {
+      begin(href);
+      router.push(href);
+    });
+  };
 }
 
 export function NavPendingProvider({ children }: { children: React.ReactNode }) {

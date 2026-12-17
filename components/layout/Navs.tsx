@@ -1,9 +1,8 @@
 'use client';
 
 import React from 'react';
-import { usePathname, useRouter } from 'next/navigation';
-import { LeaveSessionContext } from '@/lib/header-note';
-import { useNavPending } from '@/lib/nav-pending';
+import { usePathname } from 'next/navigation';
+import { useNavPending, useOpenPage } from '@/lib/nav-pending';
 import { openExternalModule, useAppModules } from '@/lib/app-modules';
 import { useApp } from '@/lib/theme';
 import { useSidebarCollapsed } from '@/lib/sidebar-collapsed';
@@ -46,9 +45,8 @@ function NavRoute({
   style: React.CSSProperties;
   children: React.ReactNode;
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const { pendingHref, begin } = useNavPending();
+  const openPage = useOpenPage();
+  const { pendingHref } = useNavPending();
   const busy = pendingHref === href;
   return (
     <button
@@ -56,12 +54,7 @@ function NavRoute({
       title={label}
       aria-label={label}
       disabled={!!pendingHref}
-      onClick={() => {
-        // Pending state only clears when the path changes, so never begin for the current page
-        if (pathname === href) return;
-        begin(href);
-        router.push(href);
-      }}
+      onClick={() => openPage(href)}
       style={{
         ...style,
         border: 'none',
@@ -264,8 +257,8 @@ function ModuleSwitcher({
   nc: ReturnType<typeof navColors>;
 }) {
   const { C, t, fs } = useApp();
-  const router = useRouter();
-  const { pendingHref, begin } = useNavPending();
+  const openPage = useOpenPage();
+  const { pendingHref } = useNavPending();
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
 
@@ -371,8 +364,7 @@ function ModuleSwitcher({
                 onClick={() => {
                   setOpen(false);
                   if (current) return;
-                  begin(m.menus[0].href);
-                  router.push(m.menus[0].href);
+                  openPage(m.menus[0].href);
                 }}
                 style={{
                   width: '100%',
@@ -808,9 +800,8 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
   const tx = useStudentCopy();
   const modules = useAppModules();
   const pathname = usePathname();
-  const router = useRouter();
-  const leaveSession = React.useContext(LeaveSessionContext);
-  const { pendingHref, begin } = useNavPending();
+  const openPage = useOpenPage();
+  const { pendingHref } = useNavPending();
   const { data: session } = useSession();
   const [open, setOpen] = React.useState(false);
   const [logoutOpen, setLogoutOpen] = React.useState(false);
@@ -835,11 +826,7 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
 
   const go = (href: string) => {
     setOpen(false);
-    if (pathname === href) return;
-    leaveSession(() => {
-      begin(href);
-      router.push(href);
-    });
+    openPage(href);
   };
 
   const row = (
