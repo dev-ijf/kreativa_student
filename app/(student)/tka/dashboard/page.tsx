@@ -59,32 +59,6 @@ function initials(name: string | undefined | null): string {
   ).toUpperCase();
 }
 
-function XPBar({ xp }: { xp: number }) {
-  const { C, fs } = useApp();
-  const milestone = Math.ceil((xp + 1) / 500) * 500;
-  const prev = milestone - 500;
-  const pct = Math.min(100, ((xp - prev) / 500) * 100);
-  return (
-    <div style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-        <span style={{ fontSize: fs(15), fontWeight: 700, color: C.text }}>{xp} XP</span>
-        <span style={{ fontSize: fs(13), color: C.textSub }}>→ {milestone}</span>
-      </div>
-      <div style={{ height: 6, background: C.border, borderRadius: 3, overflow: 'hidden' }}>
-        <div
-          style={{
-            height: '100%',
-            width: `${pct}%`,
-            background: C.brand,
-            borderRadius: 3,
-            transition: 'width 0.5s ease',
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
 function SkillGroupCard({
   group,
   C,
@@ -190,7 +164,7 @@ export default function DashboardPage() {
           padding: bp.isMobile ? '20px 14px 8px' : `${p}px ${p}px 4px`,
         }}
       >
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div>
           {/* Avatar + name */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ position: 'relative' }}>
@@ -234,27 +208,14 @@ export default function DashboardPage() {
                     🔥 {meData?.streakCurrent}×
                   </Badge>
                 )}
+                {meData?.enrolled && (
+                  <Badge bg={C.brandLight} color={dark ? C.text : C.brand}>
+                    ⚡ {(meData.xp ?? 0).toLocaleString(tx.dateLocale)} XP
+                  </Badge>
+                )}
               </div>
             </div>
           </div>
-
-          {/* XP */}
-          {meData?.enrolled && (
-            <div
-              style={{
-                background: C.surface,
-                border: `1px solid ${C.border}`,
-                borderRadius: 12,
-                padding: bp.isMobile ? '10px 14px' : '14px 20px',
-                minWidth: bp.isMobile ? 160 : 200,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-              }}
-            >
-              <XPBar xp={meData?.xp ?? 0} />
-            </div>
-          )}
         </div>
       </div>
 

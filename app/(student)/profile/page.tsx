@@ -106,6 +106,29 @@ export default function ProfilePage() {
     await signOut({ callbackUrl: '/login' });
   };
 
+  const logoutButton = (
+    <button
+      onClick={() => setLogoutOpen(true)}
+      disabled={isLoggingOut}
+      style={{
+        width: bp.isMobile ? '100%' : undefined,
+        minHeight: bp.isMobile ? 44 : undefined,
+        padding: '7px 15px',
+        border: `1px solid ${C.border}`,
+        borderRadius: 9,
+        background: bp.isMobile ? C.surface : C.surface2,
+        color: C.textSub,
+        fontFamily: 'inherit',
+        fontSize: fs(15),
+        cursor: isLoggingOut ? 'default' : 'pointer',
+        opacity: isLoggingOut ? 0.6 : 1,
+        transition: 'opacity 0.15s',
+      }}
+    >
+      {isLoggingOut ? '...' : t.logout}
+    </button>
+  );
+
   return (
     <div
       style={{
@@ -204,24 +227,7 @@ export default function ProfilePage() {
                 </Badge>
               </div>
             </div>
-            <button
-              onClick={() => setLogoutOpen(true)}
-              disabled={isLoggingOut}
-              style={{
-                padding: '7px 15px',
-                border: `1px solid ${C.border}`,
-                borderRadius: 9,
-                background: C.surface2,
-                color: C.textSub,
-                fontFamily: 'inherit',
-                fontSize: fs(15),
-                cursor: isLoggingOut ? 'default' : 'pointer',
-                opacity: isLoggingOut ? 0.6 : 1,
-                transition: 'opacity 0.15s',
-              }}
-            >
-              {isLoggingOut ? '...' : t.logout}
-            </button>
+            {!bp.isMobile && logoutButton}
           </div>
         </div>
 
@@ -317,6 +323,8 @@ export default function ProfilePage() {
             <span>Failed to load profile data</span>
           </div>
         )}
+
+        {bp.isMobile && logoutButton}
       </div>
 
       <ConfirmDialog

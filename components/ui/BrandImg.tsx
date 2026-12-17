@@ -13,13 +13,13 @@ export function BrandImg({
   className,
   style,
 }: {
-  variant: 'logo' | 'logo-negative';
+  variant: 'logo' | 'logo-negative' | 'favicon';
   alt: string;
   className?: string;
   style?: React.CSSProperties;
 }) {
-  const { logoUrl, secondaryLogoUrl, tenant } = usePortalTheme();
-  const remote = variant === 'logo' ? logoUrl : secondaryLogoUrl;
+  const { logoUrl, secondaryLogoUrl, faviconUrl, tenant } = usePortalTheme();
+  const remote = { logo: logoUrl, 'logo-negative': secondaryLogoUrl, favicon: faviconUrl }[variant];
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   // The server-rendered image may fail before hydration, when onError is not attached yet

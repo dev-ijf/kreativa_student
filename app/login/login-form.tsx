@@ -70,7 +70,7 @@ export function LoginForm({ locale }: LoginFormProps) {
   const emailValid = EMAIL_RE.test(email);
   const canSubmit  = emailValid && password.length > 0 && !loading;
 
-  const handleGoogleSignIn = () => signIn('google', { callbackUrl: '/tka/dashboard' });
+  const handleGoogleSignIn = () => signIn('google', { callbackUrl: '/home' });
 
   const handleCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,14 +81,14 @@ export function LoginForm({ locale }: LoginFormProps) {
       email: email.trim().toLowerCase(),
       password,
       redirect: false,
-      callbackUrl: '/tka/dashboard',
+      callbackUrl: '/home',
     });
     setLoading(false);
     if (!res) { setError(t.errors.default); return; }
     if (res.error) {
       setError(errorMessage(res.error, t.errors));
     } else if (res.ok) {
-      window.location.replace('/tka/dashboard');
+      window.location.replace('/home');
     } else {
       setError(t.errors.default);
     }
