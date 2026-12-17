@@ -25,7 +25,8 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [headerNote, setHeaderNote] = useState<string | null>(null);
-  const [leaveOpen, setLeaveOpen] = useState(false);
+  // Set while the leave dialog is open. `go` is where to go after confirming; without it, back
+  const [leaving, setLeaving] = useState<{ go?: () => void } | null>(null);
 
   useEffect(() => {
     for (const route of PREFETCH_ROUTES) {
@@ -42,9 +43,13 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   // These pages only send a note while questions are being answered, not while loading or on the result screen
   const sessionActive = !!tkaSession && headerNote !== null;
   // The session can end behind the dialog, e.g. when the try out time runs out
-  if (leaveOpen && !sessionActive) setLeaveOpen(false);
-  const leaveSession = () => (sessionActive ? setLeaveOpen(true) : router.back());
-  const leaveNow = useBackGuard(sessionActive, pathname, () => setLeaveOpen(true), '/tka', router.push);
+  if (leaving && !sessionActive) setLeaving(null);
+  const leaveSession = (go?: () => void) => {
+    if (sessionActive) setLeaving({ go });
+    else if (go) go();
+    else router.back();
+  };
+  const leaveNow = useBackGuard(sessionActive, pathname, () => setLeaving({}), '/tka', router.push);
 
   const pageContent = (
     <AnimatePresence mode="wait" initial={false}>
@@ -113,7 +118,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
           <MobileTopBar
             heading={tkaSession === 'tryout' ? t.tkaTryout : t.tkaPractice}
             title={headerNote ?? ''}
-            onBack={leaveSession}
+            onBack={() => leaveSession()}
           />
         ) : !isQuizSession && (
           <MobileTopBar
@@ -135,16 +140,16 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
       <LeaveSessionContext.Provider value={leaveSession}>
         <NavPendingProvider>{shell}</NavPendingProvider>
         <ConfirmDialog
-          open={leaveOpen}
+          open={!!leaving}
           title={tkaSession === 'tryout' ? tx.leaveTryoutTitle : tx.leavePracticeTitle}
           description={tkaSession === 'tryout' ? tx.leaveTryoutDesc : tx.leavePracticeDesc}
           cancelLabel={t.cancel}
           confirmLabel={tx.leaveYes}
           confirmDanger
-          onCancel={() => setLeaveOpen(false)}
+          onCancel={() => setLeaving(null)}
           onConfirm={() => {
-            setLeaveOpen(false);
-            leaveNow();
+            setLeaving(null);
+            (leaving?.go ?? leaveNow)();
           }}
         />
       </LeaveSessionContext.Provider>
