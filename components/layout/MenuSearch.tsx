@@ -2,9 +2,8 @@
 
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { usePathname, useRouter } from 'next/navigation';
 import { ChevronRight, Search, X, type LucideIcon } from 'lucide-react';
-import { useNavPending } from '@/lib/nav-pending';
+import { useOpenPage } from '@/lib/nav-pending';
 import { useApp } from '@/lib/theme';
 
 export interface MenuSearchItem {
@@ -22,9 +21,7 @@ const ROW_HEIGHT = 54;
  */
 export function MenuSearch({ items, onClose }: { items: MenuSearchItem[]; onClose: () => void }) {
   const { C, t, fs } = useApp();
-  const router = useRouter();
-  const pathname = usePathname();
-  const { begin } = useNavPending();
+  const openPage = useOpenPage();
   const [query, setQuery] = React.useState('');
   const [selected, setSelected] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -47,10 +44,7 @@ export function MenuSearch({ items, onClose }: { items: MenuSearchItem[]; onClos
 
   const openMenu = (href: string) => {
     onClose();
-    // Pending state only clears when the path changes, so never begin for the current page
-    if (pathname === href) return;
-    begin(href);
-    router.push(href);
+    openPage(href);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
