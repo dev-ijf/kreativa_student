@@ -2,22 +2,23 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { query } from '@/lib/db';
 import { redis } from '@/lib/redis';
-import { sameGradeIdsSql } from '@/lib/quiz/grade-match';
+import { fetchPracticeOptions, stageOf, testGradeSql, type PracticeOption } from '@/lib/quiz/stage';
+import { fetchActiveClass } from '@/lib/quiz/student-class';
 
 const SUBJECTS_CACHE_TTL = 300; // 5 minutes
 
-interface SubjectStatRow {
+interface TestRow {
   subject_id: number;
-  name_en: string;
-  name_id: string;
+  grade: number | null;
   mastery_level: number | null;
-  test_id: number | null;
-  test_score: number | null;
-  test_completed_at: string | null;
+  score: number | null;
+  ended_at: string | null;
+  total_questions: number | null;
 }
 
 interface BloomRow {
   subject_id: number;
+  grade: number | null;
   blooms_taxonomy: string;
   total: number;
   correct: number;
@@ -57,135 +58,96 @@ export async function GET(req: NextRequest) {
       // cache miss — fall through
     }
 
-    const classRows = await query<{ level_grade_id: number | null }>(
-      `SELECT level_grade_id
-       FROM core_student_class_histories
-       WHERE student_id = $1 AND status = 'active'
-       ORDER BY id DESC LIMIT 1`,
-      [studentId]
-    );
-    const levelGradeId = classRows[0]?.level_grade_id ?? null;
-    if (levelGradeId == null) return NextResponse.json({ subjects: [], hasClass: false });
+    const me = await fetchActiveClass(studentId);
+    if (me?.level_grade_id == null) return NextResponse.json({ subjects: [], others: [], hasClass: false });
+    const myStage = stageOf(me.grade_number);
 
-    // 1. Subjects that have questions for the student's class + latest mastery_level per subject for this student.
-    const subjectRows = await query<{
-      subject_id: number;
-      name_en: string;
-      name_id: string;
-      latest_mastery: number | null;
-    }>(
-      `SELECT
-         sub.id AS subject_id,
-         sub.name_en,
-         COALESCE(sub.name_id, sub.name_en) AS name_id,
-         (
-           SELECT t.mastery_level
-           FROM academic_adaptive_tests t
-           WHERE t.student_id = $1
-             AND t.subject_id = sub.id
-             AND t.ended_at IS NOT NULL
-           ORDER BY t.ended_at DESC
-           LIMIT 1
-         ) AS latest_mastery
-       FROM academic_subjects sub
-       WHERE EXISTS (
-         SELECT 1 FROM academic_adaptive_questions_bank b
-         WHERE b.subject_id = sub.id AND b.is_approved = TRUE
-           AND b.level_grade_id IN (${sameGradeIdsSql('$2')})
-       )
-       ORDER BY sub.id ASC
-       LIMIT 50`,
-      [studentId, levelGradeId]
-    );
+    const [options, nameRows, testRows, bloomRows] = await Promise.all([
+      fetchPracticeOptions(me),
+      query<{ id: number; name_en: string; name_id: string }>(
+        `SELECT id, name_en, COALESCE(name_id, name_en) AS name_id FROM academic_subjects`
+      ),
+      // Latest tests per subject and class. Each school stage has its own mastery.
+      query<TestRow>(
+        `SELECT subject_id, grade, mastery_level, score, ended_at, total_questions
+         FROM (
+           SELECT g.*, ROW_NUMBER() OVER (PARTITION BY subject_id, grade ORDER BY ended_at DESC) AS rn
+           FROM (
+             SELECT t.subject_id, t.mastery_level, t.score, t.ended_at, t.total_questions,
+                    ${testGradeSql('t')} AS grade
+             FROM academic_adaptive_tests t
+             WHERE t.student_id = $1 AND t.ended_at IS NOT NULL AND t.total_questions > 0
+           ) g
+         ) ranked
+         WHERE rn <= 3
+         ORDER BY ended_at DESC`,
+        [studentId]
+      ),
+      query<BloomRow>(
+        `SELECT subject_id, grade, blooms_taxonomy,
+                COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE is_correct = TRUE)::int AS correct
+         FROM (
+           SELECT q.subject_id, q.blooms_taxonomy, q.is_correct, ${testGradeSql('t')} AS grade
+           FROM academic_adaptive_questions q
+           JOIN academic_adaptive_tests t ON t.id = q.adaptive_test_id
+           WHERE t.student_id = $1 AND q.blooms_taxonomy IS NOT NULL
+         ) answers
+         GROUP BY subject_id, grade, blooms_taxonomy
+         LIMIT 1000`,
+        [studentId]
+      ),
+    ]);
 
-    // 2. Last 3 completed tests per subject (window).
-    const recentRows = await query<SubjectStatRow>(
-      `SELECT subject_id, name_en, name_id, mastery_level, test_id, test_score, test_completed_at
-       FROM (
-         SELECT
-           t.subject_id,
-           sub.name_en,
-           COALESCE(sub.name_id, sub.name_en) AS name_id,
-           t.mastery_level,
-           t.id AS test_id,
-           t.score AS test_score,
-           t.ended_at AS test_completed_at,
-           ROW_NUMBER() OVER (PARTITION BY t.subject_id ORDER BY t.ended_at DESC) AS rn
-         FROM academic_adaptive_tests t
-         JOIN academic_subjects sub ON sub.id = t.subject_id
-         WHERE t.student_id = $1 AND t.ended_at IS NOT NULL AND t.total_questions > 0
-       ) ranked
-       WHERE rn <= 3
-       ORDER BY subject_id ASC, test_completed_at DESC
-       LIMIT 200`,
-      [studentId]
-    );
+    const names = new Map(nameRows.map((n) => [Number(n.id), n]));
+    // Tests without a class number count for the student's own stage
+    const belongsTo = (row: { subject_id: number; grade: number | null }, o: PracticeOption) =>
+      Number(row.subject_id) === o.subjectId &&
+      (stageOf(row.grade == null ? null : Number(row.grade)) ?? myStage) === o.stage;
 
-    // 3. Bloom's aggregation per subject from question snapshots.
-    const bloomRows = await query<BloomRow>(
-      `SELECT
-         q.subject_id,
-         q.blooms_taxonomy,
-         COUNT(*)::int AS total,
-         COUNT(*) FILTER (WHERE q.is_correct = TRUE)::int AS correct
-       FROM academic_adaptive_questions q
-       JOIN academic_adaptive_tests t ON t.id = q.adaptive_test_id
-       WHERE t.student_id = $1 AND q.blooms_taxonomy IS NOT NULL
-       GROUP BY q.subject_id, q.blooms_taxonomy
-       LIMIT 1000`,
-      [studentId]
-    );
+    const toSubject = (o: PracticeOption) => {
+      const name = names.get(o.subjectId);
+      const tests = testRows.filter((r) => belongsTo(r, o));
+      const mastery = Number(tests[0]?.mastery_level ?? 0);
 
-    const recentBySubject = new Map<number, { date: string; score: number; mastery: number }[]>();
-    for (const r of recentRows) {
-      const list = recentBySubject.get(Number(r.subject_id)) || [];
-      list.push({
-        date: r.test_completed_at ?? '',
-        score: Number(r.test_score ?? 0),
-        mastery: Number(r.mastery_level ?? 0),
-      });
-      recentBySubject.set(Number(r.subject_id), list);
-    }
-
-    const bloomsBySubject = new Map<number, Record<string, number>>();
-    const bloomTotals = new Map<number, Map<string, { total: number; correct: number }>>();
-    for (const r of bloomRows) {
-      const sId = Number(r.subject_id);
-      const key = bloomKey(r.blooms_taxonomy);
-      if (!key) continue;
-      const inner =
-        bloomTotals.get(sId) ?? new Map<string, { total: number; correct: number }>();
-      const prev = inner.get(key) ?? { total: 0, correct: 0 };
-      prev.total += Number(r.total);
-      prev.correct += Number(r.correct);
-      inner.set(key, prev);
-      bloomTotals.set(sId, inner);
-    }
-    for (const [sId, inner] of bloomTotals.entries()) {
-      const out = emptyBlooms();
-      for (const k of BLOOM_KEYS) {
-        const v = inner.get(k);
-        out[k] = v && v.total > 0 ? Math.round((v.correct / v.total) * 100) : 0;
+      const totals: Record<string, { total: number; correct: number }> = {};
+      for (const r of bloomRows) {
+        const key = belongsTo(r, o) ? bloomKey(r.blooms_taxonomy) : null;
+        if (!key) continue;
+        totals[key] ??= { total: 0, correct: 0 };
+        totals[key].total += Number(r.total);
+        totals[key].correct += Number(r.correct);
       }
-      bloomsBySubject.set(sId, out);
-    }
+      const blooms = emptyBlooms();
+      for (const k of Object.keys(totals)) {
+        blooms[k] = Math.round((totals[k].correct / totals[k].total) * 100);
+      }
 
-    const subjects = subjectRows.map((s) => {
-      const sId = Number(s.subject_id);
-      const mastery = Number(s.latest_mastery ?? 0);
       return {
-        id: sId,
-        name: s.name_id,
-        nameEn: s.name_en,
-        nameId: s.name_id,
+        id: o.subjectId,
+        name: name?.name_id ?? '',
+        nameEn: name?.name_en,
+        nameId: name?.name_id,
+        stage: o.stage,
+        // Set only when the questions are not from the student's own class
+        otherGrade: o.gradeNumber === Number(me.grade_number) ? null : o.gradeNumber,
+        langs: o.langs,
         mastery,
         theta: mastery,
-        recentTests: recentBySubject.get(sId) ?? [],
-        blooms: bloomsBySubject.get(sId) ?? emptyBlooms(),
+        recentTests: tests.slice(0, 3).map((r) => ({
+          date: r.ended_at ?? '',
+          score: Number(r.score ?? 0),
+          mastery: Number(r.mastery_level ?? 0),
+        })),
+        blooms,
       };
-    });
+    };
 
-    const response = { subjects, hasClass: true };
+    const response = {
+      subjects: options.own.map(toSubject),
+      others: options.others.map(toSubject),
+      hasClass: true,
+    };
     // Cache for 5 minutes
     redis.setex(cacheKey, SUBJECTS_CACHE_TTL, JSON.stringify(response)).catch(() => {/* best-effort */});
     return NextResponse.json(response);

@@ -5,15 +5,11 @@ import { redis } from '@/lib/redis';
 import { poolCacheKey, answerCacheKey, QUESTIONS_PER_SESSION } from '@/lib/quiz/cache';
 import type { QAnswerEntry } from '@/lib/quiz/cache';
 import { fetchQuestionPool } from '@/lib/quiz/pool';
+import { fetchActiveClass } from '@/lib/quiz/student-class';
+import { fetchPracticeOptions, parseStage, sameStageSql, stageOf, testGradeSql } from '@/lib/quiz/stage';
 
 const SESSION_TTL_SEC = 7200;
 const CACHE_TTL_SEC = 3600; // 1h
-
-interface ClassHistoryRow {
-  class_id: number | null;
-  level_grade_id: number | null;
-  academic_year_id: number | null;
-}
 
 interface MasteryRow {
   mastery_level: number | null;
@@ -87,6 +83,8 @@ export interface QuizSessionState {
   classId: number | null;
   academicYearId: number | null;
   levelGradeId: number | null;
+  /** Practised class minus the student's class, when they practise another stage. For the score only. */
+  scoreGradeOffset?: number;
   gradeBand: string;
   theta: number;
   startTheta: number;
@@ -124,6 +122,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const cls = await fetchActiveClass(studentId);
+    if (cls?.level_grade_id == null) {
+      return NextResponse.json(
+        { error: 'Kelas siswa belum terpasang', code: 'NO_GRADE' },
+        { status: 400 }
+      );
+    }
+    // Without a stage the student practises their own. Another stage comes from "Pilih Mapel Lain".
+    const myStage = stageOf(cls.grade_number);
+    const stage = parseStage(body.stage) ?? myStage;
+    const isOtherStage = stage !== myStage;
+    const options = await fetchPracticeOptions(cls);
+    const practice = [...options.own, ...options.others].find(
+      (o) => o.subjectId === subjectId && o.stage === stage
+    );
+    if (!practice) {
+      return NextResponse.json(
+        { error: 'Tidak ada soal untuk kelas ini', code: 'NO_QUESTIONS' },
+        { status: 404 }
+      );
+    }
+
     const key = sessionKey(studentId, subjectId);
     const forceNew = body.forceNew === true;
     const existingRaw = await redis.get(key);
@@ -132,7 +152,7 @@ export async function POST(req: NextRequest) {
         typeof existingRaw === 'string'
           ? (JSON.parse(existingRaw) as QuizSessionState)
           : (existingRaw as QuizSessionState);
-      if (forceNew || active.answeredCount >= active.totalLimit || active.answeredCount === 0 || active.levelGradeId == null) {
+      if (forceNew || active.answeredCount >= active.totalLimit || active.answeredCount === 0 || active.levelGradeId !== practice.levelGradeId) {
         await redis.del(key);
         if (active.sessionId && active.answeredCount < active.totalLimit) {
           await query(
@@ -158,21 +178,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Parallel: class history + prior mastery + Redis check
-    const [classRows, masteryRows, pong] = await Promise.all([
-      query<ClassHistoryRow>(
-        `SELECT class_id, level_grade_id, academic_year_id
-         FROM core_student_class_histories
-         WHERE student_id = $1 AND status = 'active'
-         ORDER BY id DESC LIMIT 1`,
-        [studentId]
-      ),
+    const [masteryRows, pong] = await Promise.all([
       query<MasteryRow>(
-        `SELECT mastery_level
-         FROM academic_adaptive_tests
-         WHERE student_id = $1 AND subject_id = $2 AND ended_at IS NOT NULL
-         ORDER BY ended_at DESC LIMIT 1`,
-        [studentId, subjectId]
+        `SELECT t.mastery_level
+         FROM academic_adaptive_tests t
+         WHERE t.student_id = $1 AND t.subject_id = $2 AND t.ended_at IS NOT NULL
+           AND t.total_questions > 0
+           AND ${isOtherStage ? `${testGradeSql('t')} IS NOT NULL AND ` : ''}${sameStageSql('t', '$3')}
+         ORDER BY t.ended_at DESC LIMIT 1`,
+        [studentId, subjectId, practice.stage]
       ),
       redis.ping(),
     ]);
@@ -182,13 +196,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'Latihan belum bisa dimulai. Coba lagi nanti.', code: 'SESSION_STORE_UNAVAILABLE' },
         { status: 503 }
-      );
-    }
-    const cls = classRows[0] ?? { class_id: null, level_grade_id: null, academic_year_id: null };
-    if (cls.level_grade_id == null) {
-      return NextResponse.json(
-        { error: 'Kelas siswa belum terpasang', code: 'NO_GRADE' },
-        { status: 400 }
       );
     }
     const startTheta = Number(masteryRows[0]?.mastery_level ?? 0);
@@ -209,11 +216,11 @@ export async function POST(req: NextRequest) {
             started_at, total_questions, correct_count, streak_max)
          VALUES ($1, $2, 0, $3, $4, $5, $6, NOW(), 0, 0, 0)
          RETURNING id`,
-        [studentId, subjectId, startTheta, cls.class_id, cls.academic_year_id, cls.level_grade_id]
+        [studentId, subjectId, startTheta, cls.class_id, cls.academic_year_id, practice.levelGradeId]
       ),
       query<{ grade_band: string }>(
         `SELECT name AS grade_band FROM core_level_grades WHERE id = $1`,
-        [cls.level_grade_id]
+        [practice.levelGradeId]
       ),
     ]);
 
@@ -226,7 +233,13 @@ export async function POST(req: NextRequest) {
       subjectId,
       classId: cls.class_id,
       academicYearId: cls.academic_year_id,
-      levelGradeId: cls.level_grade_id,
+      levelGradeId: practice.levelGradeId,
+      // A lower stage earns fewer points. A higher one earns the normal points, so that
+      // picking it is not a shortcut up the leaderboard.
+      scoreGradeOffset:
+        isOtherStage && cls.grade_number != null
+          ? Math.min(0, practice.gradeNumber - Number(cls.grade_number))
+          : 0,
       gradeBand,
       theta: startTheta,
       startTheta,

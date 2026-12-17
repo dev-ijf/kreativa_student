@@ -222,6 +222,7 @@ function useSidebarModules(): SidebarModule[] {
       accent: '#7c3aed',
       match: ['/adaptive'],
       menus: [
+        { label: t.dashboard, href: '/adaptive/dashboard', Icon: LayoutDashboard },
         { label: t.practice, href: '/adaptive', Icon: PencilLine },
         { label: t.history, href: '/adaptive/history', Icon: History },
         { label: t.leaderboard, href: '/adaptive/leaderboard', Icon: Trophy },

@@ -2,10 +2,11 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { query } from '@/lib/db';
 import { redis } from '@/lib/redis';
-import { updateAbility } from '@/lib/irt/engine';
+import { ownClassDifficulty, updateAbility } from '@/lib/irt/engine';
 import { calculateScore, MAX_TIME_SEC, timeLeftFromElapsed } from '@/lib/scoring/calculator';
 import type { QAnswerEntry } from '@/lib/quiz/cache';
 import { evaluateMultipleChoice } from '@/lib/quiz/answer-match';
+import { fetchBankQuestion } from '@/lib/quiz/pool';
 
 export const runtime = 'edge';
 
@@ -18,10 +19,13 @@ interface QuizSessionState {
   classId: number | null;
   academicYearId: number | null;
   levelGradeId: number | null;
+  scoreGradeOffset?: number;
   gradeBand: string;
   theta: number;
   startTheta: number;
   streak: number;
+  wrongRun?: number;
+  lastGradeOffset?: number;
   maxStreak: number;
   score: number;
   correctCount: number;
@@ -40,24 +44,6 @@ interface ReviewItem {
   isCorrect: boolean;
   bloomsTaxonomy: string;
   similar: boolean;
-}
-
-interface BankFullRow {
-  id: number;
-  subject_id: number;
-  grade_band: string;
-  difficulty: number;
-  question_text: string;
-  options_json: unknown;
-  correct_answer: string;
-  explanation: string;
-  blooms_taxonomy: string;
-  hints_json: unknown;
-  question_type: string;
-  chart_type: string | null;
-  chart_data: unknown;
-  illustration_url: string | null;
-  sub_topic: string | null;
 }
 
 function sessionKey(studentId: number, subjectId: number) {
@@ -152,18 +138,9 @@ export async function POST(req: NextRequest) {
     }
 
     // --- Fall back to DB if cache miss ---
-    let bankFull: BankFullRow | null = null;
+    let bankFull: Awaited<ReturnType<typeof fetchBankQuestion>> = null;
     if (!bankEntry) {
-      const bankRows = await query<BankFullRow>(
-        `SELECT id, subject_id, grade_band, difficulty, question_text, options_json,
-                correct_answer, explanation, blooms_taxonomy, hints_json,
-                question_type, chart_type, chart_data, illustration_url, sub_topic
-         FROM academic_adaptive_questions_bank
-         WHERE id = $1 AND subject_id = $2 AND is_approved = TRUE
-         LIMIT 1`,
-        [questionId, subjectId]
-      );
-      bankFull = bankRows[0] ?? null;
+      bankFull = await fetchBankQuestion(questionId, subjectId, sess.levelGradeId);
       if (!bankFull) {
         return NextResponse.json(
           { error: 'Question not found', code: 'NOT_FOUND' },
@@ -196,10 +173,16 @@ export async function POST(req: NextRequest) {
     const isCorrect = !timedOut && evaluateAnswer(questionType, correctAnswer, answer, options);
     const newStreak = isCorrect ? sess.streak + 1 : 0;
     const timeLeft = timeLeftFromElapsed(timeTakenSec);
-    const score = calculateScore({ isCorrect, difficulty, timeLeftSec: timeLeft, streak: newStreak });
-    const newTheta = updateAbility(sess.theta, isCorrect, difficulty);
+    // Ability is measured on the class being practised, points on the student's own class
+    const gradeOffset = Number(src.grade_offset ?? 0);
+    const ownDifficulty = ownClassDifficulty(difficulty, gradeOffset);
+    const scoreDifficulty = ownClassDifficulty(difficulty, gradeOffset + Number(sess.scoreGradeOffset ?? 0));
+    const score = calculateScore({ isCorrect, difficulty: scoreDifficulty, timeLeftSec: timeLeft, streak: newStreak });
+    const newTheta = updateAbility(sess.theta, isCorrect, ownDifficulty);
 
     sess.streak = newStreak;
+    sess.wrongRun = isCorrect ? 0 : (sess.wrongRun ?? 0) + 1;
+    sess.lastGradeOffset = gradeOffset;
     sess.maxStreak = Math.max(sess.maxStreak, newStreak);
     sess.theta = newTheta;
     sess.score += score;
@@ -238,7 +221,8 @@ export async function POST(req: NextRequest) {
     // Snapshot values needed in the after() callback
     const snapSubjectId = bankSubjectId;
     const snapGradeBand = gradeBand;
-    const snapDifficulty = difficulty;
+    // The column is numeric(3,2), so level 10 does not fit and the whole answer would be lost
+    const snapDifficulty = Math.min(9.99, difficulty);
     const snapQuestionText = questionText;
     const snapOptionsJson = typeof optionsRaw === 'string' ? optionsRaw : JSON.stringify(optionsRaw ?? []);
     const snapCorrectAnswer = correctAnswer;
@@ -253,9 +237,37 @@ export async function POST(req: NextRequest) {
     const snapTimeTakenMs = Math.round(timeTakenSec * 1000);
     const snapSessionId = sess.sessionId;
 
+    const durationSec = Math.max(0, Math.round((Date.now() - sess.startedAt) / 1000));
+
     // Fire-and-forget: persist to DB after response is sent
     after(async () => {
-      await Promise.allSettled([
+      const results = await Promise.allSettled([
+        // Save the running result on every answer, so a session the student never finishes still counts.
+        // ended_at is the time of the last answer until session/end sets the final one.
+        // Totals only grow, so the guard keeps a late write from replacing a newer one.
+        query(
+          `UPDATE academic_adaptive_tests
+             SET score = $1,
+                 mastery_level = $2,
+                 total_questions = $3,
+                 correct_count = $4,
+                 streak_max = $5,
+                 duration_seconds = $6,
+                 ended_at = NOW()
+           WHERE id = $7 AND student_id = $8
+             AND COALESCE(total_questions, 0) <= $3
+             AND COALESCE(score, 0) <= $1`,
+          [
+            sess.score,
+            sess.theta,
+            sess.answeredCount,
+            sess.correctCount,
+            sess.maxStreak,
+            durationSec,
+            snapSessionId,
+            studentId,
+          ]
+        ).then(() => redis.del(`cache:subjects:${studentId}`)),
         query(
           `INSERT INTO academic_adaptive_questions
              (subject_id, grade_band, difficulty, question_text, options_json,
@@ -303,6 +315,9 @@ export async function POST(req: NextRequest) {
             )
           : Promise.resolve(),
       ]);
+      for (const r of results) {
+        if (r.status === 'rejected') console.error('[quiz/submit] saving the answer failed:', r.reason);
+      }
     });
 
     return NextResponse.json({

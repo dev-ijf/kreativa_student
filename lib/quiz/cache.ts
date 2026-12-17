@@ -19,6 +19,8 @@ export interface QAnswerEntry {
   chart_data: unknown;
   illustration_url: string | null;
   sub_topic: string | null;
+  /** Class of the question minus the student's class. Missing means the same class. */
+  grade_offset?: number;
 }
 
 export function poolCacheKey(subjectId: number, levelGradeId: number | null): string {
@@ -27,4 +29,9 @@ export function poolCacheKey(subjectId: number, levelGradeId: number | null): st
 
 export function answerCacheKey(subjectId: number, levelGradeId: number | null): string {
   return `cache:qa:${subjectId}:${levelGradeId ?? 'null'}`;
+}
+
+/** Questions from the classes below or above. Includes the answers, so it is for the server only. */
+export function neighbourCacheKey(subjectId: number, levelGradeId: number, direction: 'lower' | 'higher'): string {
+  return `cache:qn:${subjectId}:${levelGradeId}:${direction}`;
 }

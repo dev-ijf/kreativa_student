@@ -18,6 +18,6 @@ export function useAppModules(): AppModule[] {
   return [
     { id: 'tka', name: t.tka, Icon: Target, accent: '#0369a1', href: '/tka/dashboard', match: '/tka' },
     { id: 'lms', name: 'LMS', Icon: BookOpen, accent: '#059669' },
-    { id: 'adaptive', name: 'Adaptive Learning', Icon: BrainCircuit, accent: '#7c3aed', href: '/adaptive', match: '/adaptive' },
+    { id: 'adaptive', name: 'Adaptive Learning', Icon: BrainCircuit, accent: '#7c3aed', href: '/adaptive/dashboard', match: '/adaptive' },
   ];
 }

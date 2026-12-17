@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Play } from 'lucide-react';
+import { BookOpen, BrainCircuit, Play } from 'lucide-react';
 import { Badge, Btn, MasteryBar } from '@/components/ui';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { useCachedFetch } from '@/hooks/useCachedFetch';
@@ -18,6 +18,10 @@ interface SubjectInfo {
   nameEn?: string;
   nameId?: string;
   theta: number;
+  stage?: string;
+  /** Class of the questions, when it is not the student's own */
+  otherGrade?: number | null;
+  langs?: string[];
   recentTests: { date: string; score: number; mastery: number }[];
 }
 
@@ -28,15 +32,17 @@ export default function AdaptivePracticePage() {
   const router = useRouter();
   const { pendingHref, begin } = useNavPending();
   // Always refresh, so mastery is current after a session
-  const { data, loading, error, refetch } = useCachedFetch<{ subjects: SubjectInfo[]; hasClass: boolean }>(
+  const { data, loading, error, refetch } = useCachedFetch<{ subjects: SubjectInfo[]; others?: SubjectInfo[]; hasClass: boolean }>(
     '/api/subjects',
     { staleMs: 0 }
   );
   const subjects = data?.subjects ?? [];
+  const others = data?.others ?? [];
 
-  const open = (id: number) => {
-    begin(`/adaptive/${id}`);
-    router.push(`/adaptive/${id}`);
+  const open = (id: number, stage?: string) => {
+    const href = stage ? `/adaptive/${id}?stage=${stage}` : `/adaptive/${id}`;
+    begin(href);
+    router.push(href);
   };
 
   const notice = (title: string, desc?: string, action?: React.ReactNode) => (
@@ -45,6 +51,106 @@ export default function AdaptivePracticePage() {
       <div style={{ fontSize: fs(16), fontWeight: 700, color: C.text }}>{title}</div>
       {desc && <div style={{ fontSize: fs(14), color: C.textSub, marginTop: 4 }}>{desc}</div>}
       {action && <div style={{ marginTop: 14 }}>{action}</div>}
+    </div>
+  );
+
+  const subjectCard = (s: SubjectInfo, isOther: boolean) => {
+    const meta = getSubjectMeta(s.name);
+    const pct = masteryToPct(s.theta);
+    const recent = s.recentTests ?? [];
+    const started = recent.length > 0;
+    return (
+      <section
+        key={`${s.id}-${s.stage ?? ''}`}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          background: C.surface,
+          border: `1px solid ${C.border}`,
+          borderRadius: 16,
+          padding: 16,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+          <span
+            aria-hidden
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 14,
+              flexShrink: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: getSubjectBg(meta, dark),
+              color: dark ? C.text : meta.color,
+              fontSize: 22,
+              fontWeight: 700,
+            }}
+          >
+            {meta.icon}
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2 style={{ fontSize: fs(17), fontWeight: 800, color: C.text, margin: '0 0 4px', lineHeight: 1.25 }}>
+              {localizedSubjectName(s, lang)}
+            </h2>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {s.otherGrade != null && (
+                <Badge bg={C.brandLight} color={dark ? C.text : C.brand}>
+                  {isOther && s.stage ? `${tx.stageName[s.stage]} · ` : ''}{tx.gradeNo(s.otherGrade)}
+                </Badge>
+              )}
+              <Badge bg={C.surface2} color={C.textSub}>
+                {started ? getMasteryLabelLocalized(s.theta, t) : t.notStarted}
+              </Badge>
+            </div>
+          </div>
+        </div>
+        {s.otherGrade != null && s.langs?.length === 1 && tx.questionLang[s.langs[0]] && (
+          <div style={{ fontSize: fs(13), color: C.textSub, margin: '-4px 0 12px' }}>{tx.questionLang[s.langs[0]]}</div>
+        )}
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: fs(14), color: C.textSub }}>
+          <span>{t.masteryLabel}</span>
+          <span style={{ fontWeight: 800, color: C.text }}>{pct}%</span>
+        </div>
+        <MasteryBar pct={pct} h={8} />
+
+        <div style={{ flex: 1, margin: '14px 0' }}>
+          <div style={{ fontSize: fs(13), color: C.textSub, marginBottom: started ? 6 : 0 }}>
+            {started ? tx.recentScores : tx.firstSession}
+          </div>
+          {started && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+              {recent.slice(0, 3).map((r, i) => (
+                <div key={i} style={{ background: C.surface2, borderRadius: 10, padding: '7px 6px', textAlign: 'center' }}>
+                  <div style={{ fontSize: fs(15), fontWeight: 800, color: C.text }}>{r.score}</div>
+                  <div style={{ fontSize: fs(12), color: C.textSub }}>
+                    {new Date(r.date).toLocaleDateString(tx.dateLocale, { day: 'numeric', month: 'short' })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <Btn full disabled={!!pendingHref} onClick={() => open(s.id, isOther ? s.stage : undefined)}>
+          <Play size={15} fill="currentColor" aria-hidden />
+          {started ? t.continueBtn : t.startBtn}
+        </Btn>
+      </section>
+    );
+  };
+
+  const grid = (list: SubjectInfo[], isOther = false) => (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: `repeat(auto-fill, minmax(${bp.isMobile ? '100%' : '300px'}, 1fr))`,
+        gap: bp.isMobile ? 12 : 14,
+      }}
+    >
+      {list.map((s) => subjectCard(s, isOther))}
     </div>
   );
 
@@ -61,7 +167,33 @@ export default function AdaptivePracticePage() {
       {!bp.isMobile && (
         <h1 style={{ fontSize: fs(24), fontWeight: 900, color: C.text, margin: '0 0 4px' }}>{t.practice}</h1>
       )}
-      <p style={{ fontSize: fs(15), color: C.textSub, margin: '0 0 16px' }}>{tx.adaptiveIntro}</p>
+      <section
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 14,
+          background: C.surface,
+          border: `1px solid ${C.border}`,
+          borderRadius: 16,
+          padding: 16,
+          margin: bp.isMobile ? '0 0 18px' : '12px 0 22px',
+        }}
+      >
+        <span
+          aria-hidden
+          style={{ width: 44, height: 44, borderRadius: 14, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#7c3aed', color: '#fff' }}
+        >
+          <BrainCircuit size={23} />
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h2 style={{ fontSize: fs(16), fontWeight: 800, color: C.text, margin: '0 0 4px' }}>{tx.adaptiveWhat}</h2>
+          <p style={{ fontSize: fs(14), lineHeight: 1.55, color: C.textSub, margin: 0 }}>{tx.adaptiveIntro}</p>
+        </div>
+      </section>
+
+      {subjects.length > 0 && (
+        <p style={{ fontSize: fs(15), fontWeight: 700, color: C.text, margin: '0 0 12px' }}>{tx.chooseToStart}</p>
+      )}
 
       {loading && !data ? (
         <div style={{ padding: 32, textAlign: 'center', color: C.textSub }}>{tx.loading}</div>
@@ -70,91 +202,15 @@ export default function AdaptivePracticePage() {
       ) : subjects.length === 0 ? (
         notice(tx.noSubjectsTitle, data?.hasClass === false ? tx.noClassDesc : tx.noSubjectsDesc)
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: `repeat(auto-fill, minmax(${bp.isMobile ? '100%' : '300px'}, 1fr))`,
-            gap: bp.isMobile ? 12 : 14,
-          }}
-        >
-          {subjects.map((s) => {
-            const meta = getSubjectMeta(s.name);
-            const pct = masteryToPct(s.theta);
-            const recent = s.recentTests ?? [];
-            const started = recent.length > 0;
-            return (
-              <section
-                key={s.id}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  background: C.surface,
-                  border: `1px solid ${C.border}`,
-                  borderRadius: 16,
-                  padding: 16,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-                  <span
-                    aria-hidden
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 14,
-                      flexShrink: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      background: getSubjectBg(meta, dark),
-                      color: dark ? C.text : meta.color,
-                      fontSize: 22,
-                      fontWeight: 700,
-                    }}
-                  >
-                    {meta.icon}
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <h2 style={{ fontSize: fs(17), fontWeight: 800, color: C.text, margin: '0 0 4px', lineHeight: 1.25 }}>
-                      {localizedSubjectName(s, lang)}
-                    </h2>
-                    <Badge bg={C.surface2} color={C.textSub}>
-                      {started ? getMasteryLabelLocalized(s.theta, t) : t.notStarted}
-                    </Badge>
-                  </div>
-                </div>
+        grid(subjects)
+      )}
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: fs(14), color: C.textSub }}>
-                  <span>{t.masteryLabel}</span>
-                  <span style={{ fontWeight: 800, color: C.text }}>{pct}%</span>
-                </div>
-                <MasteryBar pct={pct} h={8} />
-
-                <div style={{ flex: 1, margin: '14px 0' }}>
-                  <div style={{ fontSize: fs(13), color: C.textSub, marginBottom: started ? 6 : 0 }}>
-                    {started ? tx.recentScores : tx.firstSession}
-                  </div>
-                  {started && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
-                      {recent.slice(0, 3).map((r, i) => (
-                        <div key={i} style={{ background: C.surface2, borderRadius: 10, padding: '7px 6px', textAlign: 'center' }}>
-                          <div style={{ fontSize: fs(15), fontWeight: 800, color: C.text }}>{r.score}</div>
-                          <div style={{ fontSize: fs(12), color: C.textSub }}>
-                            {new Date(r.date).toLocaleDateString(tx.dateLocale, { day: 'numeric', month: 'short' })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <Btn full disabled={!!pendingHref} onClick={() => open(s.id)}>
-                  <Play size={15} fill="currentColor" aria-hidden />
-                  {started ? t.continueBtn : t.startBtn}
-                </Btn>
-              </section>
-            );
-          })}
-        </div>
+      {others.length > 0 && (
+        <section style={{ marginTop: 28 }}>
+          <h2 style={{ fontSize: fs(15), fontWeight: 700, color: C.text, margin: '0 0 2px' }}>{tx.otherSubjects}</h2>
+          <p style={{ fontSize: fs(14), color: C.textSub, margin: '0 0 12px' }}>{tx.otherSubjectsDesc}</p>
+          {grid(others, true)}
+        </section>
       )}
     </div>
   );

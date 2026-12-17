@@ -1,10 +1,17 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { redis } from '@/lib/redis';
-import { selectNextQuestion, selectRandomInBand } from '@/lib/irt/engine';
+import {
+  chooseGradeDirection,
+  crossGradeTarget,
+  selectNextQuestion,
+  selectRandomInBand,
+  type GradeDirection,
+  type GradeMoveState,
+} from '@/lib/irt/engine';
 import { mcOptionMatches } from '@/lib/quiz/answer-match';
-import { poolCacheKey, answerCacheKey } from '@/lib/quiz/cache';
-import { fetchQuestionPool, type BankRow } from '@/lib/quiz/pool';
+import { poolCacheKey, answerCacheKey, neighbourCacheKey } from '@/lib/quiz/cache';
+import { fetchNeighbourPool, fetchQuestionPool, type BankRow, type NeighbourRow } from '@/lib/quiz/pool';
 import type { QAnswerEntry } from '@/lib/quiz/cache';
 
 export const runtime = 'edge';
@@ -15,6 +22,9 @@ interface QuizSessionStateLite {
   subjectId: number;
   levelGradeId: number | null;
   theta: number;
+  streak: number;
+  wrongRun?: number;
+  lastGradeOffset?: number;
   answeredCount: number;
   totalLimit: number;
   questionsAnswered: number[];
@@ -35,6 +45,62 @@ interface PoolEntry {
 }
 
 const QA_TTL_SEC = 7200; // matches session TTL
+const NEIGHBOUR_TTL_SEC = 3600;
+
+function toAnswerEntry(r: BankRow | undefined): QAnswerEntry | null {
+  if (!r) return null;
+  return {
+    correct_answer: r.correct_answer,
+    explanation: r.explanation,
+    grade_band: r.grade_band,
+    subject_id: Number(r.subject_id),
+    question_type: r.question_type,
+    options_json: r.options_json,
+    question_text: r.question_text,
+    blooms_taxonomy: r.blooms_taxonomy,
+    hints_json: r.hints_json,
+    difficulty: Number(r.difficulty),
+    chart_type: r.chart_type,
+    chart_data: r.chart_data,
+    illustration_url: r.illustration_url,
+    sub_topic: r.sub_topic,
+  };
+}
+
+async function loadNeighbours(
+  subjectId: number,
+  levelGradeId: number,
+  direction: GradeDirection
+): Promise<NeighbourRow[]> {
+  const key = neighbourCacheKey(subjectId, levelGradeId, direction);
+  try {
+    const raw = await redis.get(key);
+    if (raw) return (typeof raw === 'string' ? JSON.parse(raw) : raw) as NeighbourRow[];
+  } catch {
+    // cache miss or Redis failure — read from the DB
+  }
+  const rows = await fetchNeighbourPool(subjectId, levelGradeId, direction);
+  after(() => redis.setex(key, NEIGHBOUR_TTL_SEC, JSON.stringify(rows)).catch(() => {/* best-effort */}));
+  return rows;
+}
+
+const stemOf = (text: string) => text.replace(/<img[^>]*>/gi, '').replace(/\s+/g, ' ').trim();
+
+/** A question from the nearest class that still has one for this student. */
+function pickNeighbour(
+  rows: NeighbourRow[],
+  ownPool: PoolEntry[],
+  answered: Set<string>,
+  state: GradeMoveState
+): NeighbourRow | null {
+  // The same question can be stored for two classes, so skip the ones the own class has too.
+  const ownStems = new Set(ownPool.map((q) => stemOf(q.question_text)));
+  const free = rows.filter((r) => !answered.has(String(r.id)) && !ownStems.has(stemOf(r.question_text)));
+  if (free.length === 0) return null;
+  const distance = Math.min(...free.map((r) => Math.abs(Number(r.grade_offset))));
+  const nearest = free.filter((r) => Math.abs(Number(r.grade_offset)) === distance);
+  return selectNextQuestion(nearest, answered, crossGradeTarget(Number(nearest[0].grade_offset), state));
+}
 
 function sessionKey(studentId: number, subjectId: number) {
   return `session:${studentId}:${subjectId}`;
@@ -163,6 +229,7 @@ export async function GET(req: NextRequest) {
 
     const EASY_MAX = 0.35;
     let chosen: { id: number; difficulty: number } | null = null;
+    let neighbour: NeighbourRow | null = null;
     if (similarMode) {
       const lastId = sess.questionsAnswered[sess.questionsAnswered.length - 1];
       const last = pool.find((p) => Number(p.id) === Number(lastId));
@@ -180,7 +247,26 @@ export async function GET(req: NextRequest) {
       if (!chosen) return NextResponse.json({ similar: false });
     } else {
       // Warm up with an easy question, then follow the student's ability.
-      if (sess.answeredCount === 0) chosen = selectRandomInBand(poolMapped, answeredSet, EASY_MAX);
+      // The first question is always from the student's own class when one is left.
+      if (sess.answeredCount === 0) {
+        chosen =
+          selectRandomInBand(poolMapped, answeredSet, EASY_MAX) ??
+          selectNextQuestion(poolMapped, answeredSet, sess.theta);
+      }
+      if (!chosen && sess.levelGradeId != null && pool.length > 0) {
+        const state: GradeMoveState = {
+          theta: sess.theta,
+          streak: sess.streak,
+          wrongRun: sess.wrongRun ?? 0,
+          lastGradeOffset: sess.lastGradeOffset ?? 0,
+        };
+        const direction = chooseGradeDirection(poolMapped, answeredSet, state);
+        if (direction) {
+          const rows = await loadNeighbours(subjectId, sess.levelGradeId, direction);
+          neighbour = pickNeighbour(rows, pool, answeredSet, state);
+          chosen = neighbour;
+        }
+      }
       chosen ??= selectNextQuestion(poolMapped, answeredSet, sess.theta);
 
       if (!chosen) {
@@ -192,35 +278,16 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const full = pool.find((p) => Number(p.id) === Number(chosen!.id));
+    const full: PoolEntry | undefined =
+      neighbour ?? pool.find((p) => Number(p.id) === Number(chosen!.id));
     if (!full) return NextResponse.json({ done: true });
 
     // Store answer data in Redis for submit route to use (avoids DB lookup on submit)
-    const answerEntry: QAnswerEntry | null = answerMap
-      ? (answerMap[String(chosen.id)] ?? null)
-      : fullRows
-        ? (() => {
-            const r = fullRows!.find((row) => Number(row.id) === Number(chosen!.id));
-            return r
-              ? {
-                  correct_answer: r.correct_answer,
-                  explanation: r.explanation,
-                  grade_band: r.grade_band,
-                  subject_id: Number(r.subject_id),
-                  question_type: r.question_type,
-                  options_json: r.options_json,
-                  question_text: r.question_text,
-                  blooms_taxonomy: r.blooms_taxonomy,
-                  hints_json: r.hints_json,
-                  difficulty: Number(r.difficulty),
-                  chart_type: r.chart_type,
-                  chart_data: r.chart_data,
-                  illustration_url: r.illustration_url,
-                  sub_topic: r.sub_topic,
-                }
-              : null;
-          })()
-        : null;
+    const answerEntry: QAnswerEntry | null = neighbour
+      ? { ...toAnswerEntry(neighbour)!, grade_offset: Number(neighbour.grade_offset) }
+      : answerMap
+        ? (answerMap[String(chosen.id)] ?? null)
+        : toAnswerEntry(fullRows?.find((row) => Number(row.id) === Number(chosen!.id)));
 
     const originalOptions = asOptionList(
       answerEntry?.options_json ?? full.options_json
@@ -264,11 +331,15 @@ export async function GET(req: NextRequest) {
         chartType: full.chart_type,
         chartData: parseJsonField(full.chart_data),
         illustrationUrl: full.illustration_url,
-        subTopic: full.sub_topic,
+        // sub_topic is not sent: for some questions it contains the worked answer
         numericEntry:
           full.question_type === 'short_answer' &&
           isNumericAnswer(String(servedEntry?.correct_answer ?? '')),
         similar: similarMode,
+        // Set only when the question comes from another class
+        otherGrade: neighbour
+          ? { number: Number(neighbour.grade_number), higher: Number(neighbour.grade_offset) > 0 }
+          : null,
       },
       progress: {
         current: similarMode ? sess.answeredCount : sess.answeredCount + 1,

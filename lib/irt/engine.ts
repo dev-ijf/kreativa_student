@@ -118,3 +118,60 @@ export function selectNextQuestion<T extends PoolQuestion>(
   }
   return best;
 }
+
+// --- Questions from a lower or higher class ---
+// Students start in their own class. They move to another class only when their own class has
+// nothing left near their ability, so most students never leave it.
+
+/** How far away (in class numbers) a question may come from. */
+export const MAX_GRADE_DISTANCE = 2;
+
+export type GradeDirection = 'lower' | 'higher';
+
+export interface GradeMoveState {
+  theta: number;
+  streak: number;
+  /** Wrong answers in a row. */
+  wrongRun: number;
+  /** Class of the last question minus the student's class: -2 to 2. */
+  lastGradeOffset: number;
+}
+
+/**
+ * Which way to leave the student's own class, or null to stay.
+ * - lower: two wrong answers in a row, and the easiest question left is still well above the
+ *   student. They come back after two correct answers in a row.
+ * - higher: the student is above everything left in their own class.
+ */
+export function chooseGradeDirection(
+  ownPool: PoolQuestion[],
+  answeredIds: Set<string>,
+  state: GradeMoveState
+): GradeDirection | null {
+  const left = ownPool
+    .filter((q) => !answeredIds.has(String(q.id)))
+    .map((q) => toUnitDifficulty(Number(q.difficulty)));
+  const struggling = state.wrongRun >= 2 || (state.lastGradeOffset < 0 && state.streak < 2);
+  if (left.length === 0) return struggling ? 'lower' : 'higher';
+  if (struggling && Math.min(...left) > state.theta + 0.15) return 'lower';
+  if (Math.max(...left) < state.theta - 0.05) return 'higher';
+  return null;
+}
+
+/** Difficulty (0–1, on the other class's own scale) to aim for after leaving the own class. */
+export function crossGradeTarget(gradeOffset: number, state: GradeMoveState): number {
+  if (gradeOffset > 0) return clampTheta(state.theta - 0.5 * gradeOffset);
+  // Start in the middle, then go easier with each further wrong answer.
+  return Math.max(0.1, 0.5 - 0.1 * Math.max(0, state.wrongRun - 2) + 0.1 * state.streak);
+}
+
+/**
+ * Difficulty on the student's own class scale (1–10), for scoring and the ability update.
+ * Each class below halves it; each class above adds 5.
+ */
+export function ownClassDifficulty(difficulty: number, gradeOffset: number): number {
+  if (gradeOffset === 0) return difficulty;
+  const tenths = toUnitDifficulty(difficulty) * 10;
+  const scaled = gradeOffset < 0 ? tenths * Math.pow(0.5, -gradeOffset) : tenths + 5 * gradeOffset;
+  return Math.max(1, Math.min(10, scaled));
+}

@@ -24,6 +24,7 @@ interface HistoryItem {
   startedAt: string | null;
   total: number;
   correct: number;
+  otherGrade?: number | null;
 }
 
 interface AnswerItem {
@@ -59,6 +60,7 @@ interface TestDetail {
   endedAt: string | null;
   total: number;
   correct: number;
+  otherGrade?: number | null;
   maxStreak: number;
   durationSeconds: number;
 }
@@ -117,7 +119,7 @@ export default function HistoryPage() {
         setDetailLoading(false);
         return;
       }
-      if (d?.test) setDetail(d.test as TestDetail);
+      if (d?.test) setDetail({ ...(d.test as TestDetail), otherGrade: items.find((h) => h.id === id)?.otherGrade });
       setAnswers((d?.answers ?? []) as AnswerItem[]);
     } catch (e) {
       console.error('detail', e);
@@ -186,7 +188,7 @@ export default function HistoryPage() {
               marginBottom: 14,
             }}
           >
-            {localizedSubjectName(detail, lang)} — {formatDate(detail.endedAt, lang)}
+            {localizedSubjectName(detail, lang)}{detail.otherGrade != null ? ` · ${tx.gradeNo(detail.otherGrade)}` : ''} — {formatDate(detail.endedAt, lang)}
           </h1>
 
           <div
@@ -522,7 +524,7 @@ export default function HistoryPage() {
                   {meta.icon}
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: fs(16), fontWeight: 700 }}>{localizedSubjectName(h, lang)}</span>
+                  <span style={{ display: 'block', fontSize: fs(16), fontWeight: 700 }}>{localizedSubjectName(h, lang)}{h.otherGrade != null ? ` · ${tx.gradeNo(h.otherGrade)}` : ''}</span>
                   <span style={{ display: 'block', fontSize: fs(13), color: C.textSub, marginTop: 2 }}>
                     {formatDate(h.endedAt, lang)} · {h.correct}/{h.total} {tx.correctCount}
                   </span>

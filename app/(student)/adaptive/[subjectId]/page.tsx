@@ -7,7 +7,7 @@ import React, {
   useCallback,
   useMemo,
 } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useApp } from '@/lib/theme';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -30,6 +30,8 @@ type Phase = 'loading' | 'prestart' | 'active' | 'feedback' | 'result' | 'error'
 
 interface SubjectInfo {
   id: number;
+  stage?: string;
+  otherGrade?: number | null;
   name: string;
   nameEn?: string;
   nameId?: string;
@@ -50,9 +52,9 @@ interface Question {
   chartType: string | null;
   chartData: unknown;
   illustrationUrl: string | null;
-  subTopic: string | null;
   numericEntry?: boolean;
   similar?: boolean;
+  otherGrade?: { number: number; higher: boolean } | null;
 }
 
 interface SubmitResult {
@@ -116,6 +118,8 @@ export default function QuizSessionPage() {
     const n = parseInt(String(v ?? ''), 10);
     return Number.isFinite(n) ? n : NaN;
   }, [params]);
+  // Set when the subject was chosen under "Pilih Mapel Lain"
+  const stage = useSearchParams().get('stage');
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [errorMsg, setErrorMsg] = useState<string>('');
@@ -177,9 +181,11 @@ export default function QuizSessionPage() {
         const sjRes = await fetch('/api/subjects');
         if (!sjRes.ok) throw new Error('Failed to load subjects');
         const sj = await sjRes.json();
-        const subj = (sj?.subjects as SubjectInfo[] | undefined)?.find(
-          (s) => Number(s.id) === subjectIdNum
-        );
+        const own = (sj?.subjects ?? []) as SubjectInfo[];
+        const others = (sj?.others ?? []) as SubjectInfo[];
+        const subj =
+          (stage ? others.find((s) => Number(s.id) === subjectIdNum && s.stage === stage) : undefined) ??
+          own.find((s) => Number(s.id) === subjectIdNum);
         if (!mounted) return;
         if (subj) {
           setSubject(subj);
@@ -199,7 +205,7 @@ export default function QuizSessionPage() {
         const startRes = await fetch('/api/quiz/session/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ subjectId: subjectIdNum }),
+          body: JSON.stringify({ subjectId: subjectIdNum, stage }),
         });
         const startData = await startRes.json();
         if (!mounted) return;
@@ -224,7 +230,7 @@ export default function QuizSessionPage() {
     return () => {
       mounted = false;
     };
-  }, [subjectIdNum]);
+  }, [subjectIdNum, stage]);
 
   const stopTimer = useCallback(() => {
     if (timerRef.current) {
@@ -532,7 +538,7 @@ export default function QuizSessionPage() {
         const startRes = await fetch('/api/quiz/session/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ subjectId: subjectIdNum, forceNew: true }),
+          body: JSON.stringify({ subjectId: subjectIdNum, stage, forceNew: true }),
         });
         if (!startRes.ok) {
           const d = await startRes.json().catch(() => ({}));
@@ -647,7 +653,7 @@ export default function QuizSessionPage() {
           </div>
           <div style={{ fontSize: fs(23), fontWeight: 800, color: C.text }}>{sName}</div>
           <div style={{ fontSize: fs(16), color: C.textSub, margin: '4px 0 16px' }}>
-            {levelName ? `${levelName} · ` : ''}{QUESTIONS_PER_SESSION} {t.questionsPerSession}
+            {subject?.otherGrade != null ? `${tx.gradeNo(subject.otherGrade)} · ` : levelName ? `${levelName} · ` : ''}{QUESTIONS_PER_SESSION} {t.questionsPerSession}
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
             <Ring pct={sPct} color={meta.color} size={80} label={t.masteryLabel} />
@@ -1177,6 +1183,13 @@ export default function QuizSessionPage() {
               })()}
               /10
             </Badge>
+            {question.otherGrade && (
+              <Badge bg={C.bg} color={C.text}>
+                {question.otherGrade.higher
+                  ? tx.higherGrade(question.otherGrade.number)
+                  : tx.lowerGrade(question.otherGrade.number)}
+              </Badge>
+            )}
             {!isFb && (
               <span
                 style={{

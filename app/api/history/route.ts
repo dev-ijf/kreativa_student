@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { query } from '@/lib/db';
+import { stageOf, testGradeSql } from '@/lib/quiz/stage';
+import { fetchActiveClass } from '@/lib/quiz/student-class';
 
 interface HistoryRow {
   id: number;
@@ -13,6 +15,7 @@ interface HistoryRow {
   started_at: string | null;
   total_questions: number | null;
   correct_count: number | null;
+  grade: number | null;
 }
 
 export async function GET(req: NextRequest) {
@@ -35,7 +38,7 @@ export async function GET(req: NextRequest) {
     const limit = Math.max(1, Math.min(rawLimit, 100));
     const offset = Math.max(0, rawOffset);
 
-    const rows = await query<HistoryRow>(
+    const [me, rows] = await Promise.all([fetchActiveClass(studentId), query<HistoryRow>(
       `SELECT
          t.id,
          t.subject_id,
@@ -46,14 +49,16 @@ export async function GET(req: NextRequest) {
          t.ended_at,
          t.started_at,
          t.total_questions,
-         t.correct_count
+         t.correct_count,
+         ${testGradeSql('t')} AS grade
        FROM academic_adaptive_tests t
        JOIN academic_subjects sub ON sub.id = t.subject_id
        WHERE t.student_id = $1 AND t.ended_at IS NOT NULL AND t.total_questions > 0
        ORDER BY t.ended_at DESC
        LIMIT $2 OFFSET $3`,
       [studentId, limit, offset]
-    );
+    )]);
+    const myStage = stageOf(me?.grade_number);
 
     return NextResponse.json({
       history: rows.map((r) => ({
@@ -68,6 +73,8 @@ export async function GET(req: NextRequest) {
         startedAt: r.started_at,
         total: Number(r.total_questions ?? 0),
         correct: Number(r.correct_count ?? 0),
+        // Set only for practice from another school stage
+        otherGrade: r.grade != null && myStage && stageOf(Number(r.grade)) !== myStage ? Number(r.grade) : null,
       })),
     });
   } catch (err) {
