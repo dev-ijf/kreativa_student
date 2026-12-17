@@ -620,7 +620,6 @@ export default function QuizSessionPage() {
           justifyContent: 'center',
           background: C.bg,
           padding: bp.isMobile ? 14 : 40,
-          paddingBottom: bp.isMobile ? 96 : 40,
         }}
       >
         <div
@@ -730,7 +729,6 @@ export default function QuizSessionPage() {
           justifyContent: 'center',
           background: C.bg,
           padding: bp.isMobile ? 14 : 40,
-          paddingBottom: bp.isMobile ? 96 : 40,
         }}
       >
         <div
@@ -974,7 +972,7 @@ export default function QuizSessionPage() {
         flex: 1,
         background: C.bg,
         overflowY: 'auto',
-        paddingBottom: bp.isMobile ? 80 : 0,
+        paddingBottom: bp.isMobile ? 12 : 0,
         display: 'flex',
         flexDirection: 'column',
       }}

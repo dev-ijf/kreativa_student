@@ -157,7 +157,7 @@ export default function AdaptivePracticePage() {
   return (
     <div
       style={{
-        padding: bp.isMobile ? '16px 12px 100px' : bp.isDesktop ? '24px 32px' : '24px',
+        padding: bp.isMobile ? '16px 12px 24px' : bp.isDesktop ? '24px 32px' : '24px',
         maxWidth: 1100,
         width: '100%',
         boxSizing: 'border-box',

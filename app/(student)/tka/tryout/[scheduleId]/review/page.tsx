@@ -146,7 +146,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
   );
 
   return (
-    <div style={{ padding: bp.isMobile ? '12px 10px' : '24px 32px', maxWidth: 760, margin: '0 auto' }}>
+    <div style={{ padding: bp.isMobile ? '12px 10px 24px' : '24px 32px', maxWidth: 760, margin: '0 auto' }}>
       <button
         onClick={() => router.push('/tka')}
         style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.textSub, fontSize: fs(15), marginBottom: 20 }}

@@ -156,7 +156,7 @@ export default function DashboardPage() {
   const p = bp.isMobile ? 14 : bp.isTablet ? 20 : 28;
 
   return (
-    <div style={{ flex: 1, paddingBottom: bp.isMobile ? 86 : 0 }}>
+    <div style={{ flex: 1, paddingBottom: bp.isMobile ? 12 : 0 }}>
       {/* HERO BAND */}
       <div
         style={{

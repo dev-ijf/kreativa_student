@@ -134,7 +134,7 @@ export default function ProfilePage() {
       style={{
         flex: 1,
         overflowY: 'auto',
-        paddingBottom: bp.isMobile ? 86 : 0,
+        paddingBottom: bp.isMobile ? 12 : 0,
       }}
     >
       <div

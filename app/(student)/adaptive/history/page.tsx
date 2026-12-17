@@ -156,7 +156,7 @@ export default function HistoryPage() {
           maxWidth: 824,
           boxSizing: 'border-box',
           margin: '0 auto',
-          paddingBottom: bp.isMobile ? 100 : 0,
+          paddingBottom: bp.isMobile ? 24 : 0,
         }}
       >
         <div style={{ padding: `${p}px ${p}px 0` }}>
@@ -453,7 +453,7 @@ export default function HistoryPage() {
   return (
     <div
       style={{
-        padding: bp.isMobile ? '16px 12px 100px' : '24px 32px',
+        padding: bp.isMobile ? '16px 12px 24px' : '24px 32px',
         width: '100%',
         maxWidth: 824,
         boxSizing: 'border-box',

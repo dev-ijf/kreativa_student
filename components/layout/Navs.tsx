@@ -15,6 +15,7 @@ import { MenuSearch } from '@/components/layout/MenuSearch';
 import { BrandImg } from '@/components/ui/BrandImg';
 import { useSession, signOut } from 'next-auth/react';
 import {
+  ArrowLeft,
   BrainCircuit,
   ChevronDown,
   ChevronLeft,
@@ -989,23 +990,23 @@ export function MobileTopBar({
   onBack,
 }: {
   title?: string;
+  /** Set on a detail page: a back button replaces the logo, and the heading names the menu. */
   onBack?: () => void;
 }) {
-  const { C, dark, fs } = useApp();
+  const { C, dark, lang, fs } = useApp();
   const { tenant } = usePortalTheme();
   const tx = useStudentCopy();
   const pathname = usePathname();
   const { data: session } = useSession();
-  const router = useRouter();
   const fullName = session?.user?.fullName || session?.user?.name || 'Student';
   const ini = (fullName.split(' ').map((s) => s[0]).slice(0, 2).join('') || 'S').toUpperCase();
   const modules = useSidebarModules();
   const current = modules.find((m) => m.match.some((route) => isActive(pathname, route))) ?? modules[0];
   const menuRoute = activeRoute(pathname, current.menus.map((m) => m.href));
   const isHome = pathname === '/home';
-  const heading = isHome ? APP_NAME[tenant] : current.name;
-  const menuName = isHome ? 'Student Portal' : title ?? current.menus.find((m) => m.href === menuRoute)?.label;
-  const handleBack = onBack ?? (() => router.back());
+  const menuLabel = current.menus.find((m) => m.href === menuRoute)?.label;
+  const heading = isHome ? APP_NAME[tenant] : onBack && menuLabel ? menuLabel : current.name;
+  const menuName = isHome ? 'Student Portal' : title ?? menuLabel;
 
   return (
     <div
@@ -1027,19 +1028,23 @@ export function MobileTopBar({
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
         {onBack ? (
           <button
-            onClick={handleBack}
-            aria-label="Back"
+            onClick={onBack}
+            aria-label={lang === 'id' ? 'Kembali' : 'Back'}
             style={{
               background: 'none',
               border: 'none',
               color: C.text,
-              fontSize: 24,
               cursor: 'pointer',
-              padding: '2px 8px 2px 0',
-              lineHeight: 1,
+              width: 40,
+              height: 40,
+              padding: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
             }}
           >
-            ←
+            <ArrowLeft size={24} aria-hidden />
           </button>
         ) : (
           <NavRoute href="/home" label={tx.mainPage} style={{ display: 'flex', background: 'none', padding: 0, flexShrink: 0 }}>
@@ -1083,10 +1088,10 @@ export function BottomNav() {
   return (
     <nav
       style={{
-        position: 'fixed',
+        // Sticky, not fixed: the bar keeps its own space, so it never covers the end of a page
+        position: 'sticky',
         bottom: 0,
-        left: 0,
-        right: 0,
+        flexShrink: 0,
         zIndex: 100,
         background: C.surface,
         borderTop: `1px solid ${C.border}`,

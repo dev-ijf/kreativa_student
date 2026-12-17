@@ -292,7 +292,7 @@ export default function TkaTryoutPage({ params }: { params: Promise<{ scheduleId
   }
 
   return (
-    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', height: bp.isMobile ? 'calc(100dvh - 80px - env(safe-area-inset-bottom))' : '100vh', overflow: 'hidden' }}>
 
       {/* Sidebar: question navigator */}
       {!bp.isMobile && (

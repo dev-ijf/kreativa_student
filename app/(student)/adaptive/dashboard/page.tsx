@@ -139,7 +139,7 @@ export default function AdaptiveDashboardPage() {
   );
 
   return (
-    <div style={{ flex: 1, paddingBottom: bp.isMobile ? 86 : 0 }}>
+    <div style={{ flex: 1, paddingBottom: bp.isMobile ? 12 : 0 }}>
       {/* Student */}
       <div style={{ padding: bp.isMobile ? '20px 14px 8px' : `${p}px ${p}px 4px`, display: 'flex', alignItems: 'center', gap: 12 }}>
         <Av

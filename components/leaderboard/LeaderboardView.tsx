@@ -68,7 +68,7 @@ export function LeaderboardView({
   return (
     <div
       style={{
-        padding: bp.isMobile ? '16px 12px 100px' : bp.isDesktop ? '24px 32px' : '24px',
+        padding: bp.isMobile ? '16px 12px 24px' : bp.isDesktop ? '24px 32px' : '24px',
         maxWidth: bp.isDesktop ? 760 : 640,
         width: '100%',
         boxSizing: 'border-box',

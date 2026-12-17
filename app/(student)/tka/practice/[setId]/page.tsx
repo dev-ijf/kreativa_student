@@ -495,7 +495,7 @@ export default function TkaPracticePage({ params }: { params: Promise<{ setId: s
       </div>
 
       {/* End session button */}
-      <div style={{ marginTop: 24, paddingBottom: bp.isMobile ? 86 : 24 }}>
+      <div style={{ marginTop: 24, paddingBottom: bp.isMobile ? 12 : 24 }}>
         <button
           onClick={handleEnd}
           disabled={!allSubmitted || ending}
