@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { usePathname } from 'next/navigation';
+import { UnfinishedWarningContext } from '@/lib/header-note';
 import { useNavPending, useOpenPage } from '@/lib/nav-pending';
 import { openExternalModule, useAppModules } from '@/lib/app-modules';
 import { useApp } from '@/lib/theme';
@@ -436,6 +437,7 @@ export function Sidebar() {
   const ini = (fullName.split(' ').map((s) => s[0]).slice(0, 2).join('') || 'S').toUpperCase();
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [logoutOpen, setLogoutOpen] = React.useState(false);
+  const unfinishedWarning = React.useContext(UnfinishedWarningContext);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
@@ -715,7 +717,7 @@ export function Sidebar() {
       <ConfirmDialog
         open={logoutOpen}
         title={t.logoutConfirmTitle}
-        description={t.logoutConfirmDesc}
+        description={unfinishedWarning ?? t.logoutConfirmDesc}
         cancelLabel={t.cancel}
         confirmLabel={t.confirmLogout}
         confirmDanger
@@ -805,6 +807,7 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
   const { data: session } = useSession();
   const [open, setOpen] = React.useState(false);
   const [logoutOpen, setLogoutOpen] = React.useState(false);
+  const unfinishedWarning = React.useContext(UnfinishedWarningContext);
   const [loggingOut, setLoggingOut] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
 
@@ -959,7 +962,7 @@ function AvatarMenu({ fullName, ini }: { fullName: string; ini: string }) {
       <ConfirmDialog
         open={logoutOpen}
         title={t.logoutConfirmTitle}
-        description={t.logoutConfirmDesc}
+        description={unfinishedWarning ?? t.logoutConfirmDesc}
         cancelLabel={t.cancel}
         confirmLabel={t.confirmLogout}
         confirmDanger

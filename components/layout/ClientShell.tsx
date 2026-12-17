@@ -6,7 +6,7 @@ import { useBackGuard } from '@/hooks/useBackGuard';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { Sidebar, TopNav, BottomNav, MobileTopBar } from '@/components/layout/Navs';
 import { ConfirmDialog } from '@/components/ui';
-import { HeaderNoteContext, LeaveSessionContext } from '@/lib/header-note';
+import { HeaderNoteContext, LeaveSessionContext, UnfinishedWarningContext } from '@/lib/header-note';
 import { NavPendingProvider } from '@/lib/nav-pending';
 import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
@@ -42,6 +42,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   const tkaSession = pathname?.match(/^\/tka\/(practice|tryout)\/[^/]+$/)?.[1];
   // These pages only send a note while questions are being answered, not while loading or on the result screen
   const sessionActive = !!tkaSession && headerNote !== null;
+  const leaveDesc = tkaSession === 'tryout' ? tx.leaveTryoutDesc : tx.leavePracticeDesc;
   // The session can end behind the dialog, e.g. when the try out time runs out
   if (leaving && !sessionActive) setLeaving(null);
   const leaveSession = (go?: () => void) => {
@@ -138,11 +139,13 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   return (
     <HeaderNoteContext.Provider value={setHeaderNote}>
       <LeaveSessionContext.Provider value={leaveSession}>
-        <NavPendingProvider>{shell}</NavPendingProvider>
+        <UnfinishedWarningContext.Provider value={sessionActive ? leaveDesc : null}>
+          <NavPendingProvider>{shell}</NavPendingProvider>
+        </UnfinishedWarningContext.Provider>
         <ConfirmDialog
           open={!!leaving}
           title={tkaSession === 'tryout' ? tx.leaveTryoutTitle : tx.leavePracticeTitle}
-          description={tkaSession === 'tryout' ? tx.leaveTryoutDesc : tx.leavePracticeDesc}
+          description={leaveDesc}
           cancelLabel={t.cancel}
           confirmLabel={tx.leaveYes}
           confirmDanger

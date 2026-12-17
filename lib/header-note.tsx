@@ -19,3 +19,6 @@ export function useHeaderNote(note: string | null | undefined) {
  * ClientShell asks for confirmation first while questions are unfinished. On other pages `go` runs right away.
  */
 export const LeaveSessionContext = createContext<(go?: () => void) => void>((go) => go?.());
+
+/** What the student loses by leaving the open practice or try out. Null when nothing is unfinished. */
+export const UnfinishedWarningContext = createContext<string | null>(null);
