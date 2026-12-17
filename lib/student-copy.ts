@@ -88,7 +88,7 @@ const id = {
   leavePracticeTitle: 'Keluar dari latihan?',
   leavePracticeDesc: 'Latihan ini belum selesai. Kalau keluar sekarang, kamu harus mulai lagi dari soal pertama.',
   leaveTryoutTitle: 'Keluar dari try out?',
-  leaveTryoutDesc: 'Jawabanmu tersimpan dan bisa dilanjutkan nanti, tetapi waktu tetap berjalan.',
+  leaveTryoutDesc: 'Try out ini belum selesai. Jawabanmu tersimpan dan bisa dilanjutkan nanti, tetapi waktu tetap berjalan.',
   leaveYes: 'Ya, Keluar',
 
   // Review and history
@@ -206,7 +206,7 @@ const en: typeof id = {
   leavePracticeTitle: 'Leave this practice?',
   leavePracticeDesc: 'You have not finished this practice. If you leave now, you will have to start again from the first question.',
   leaveTryoutTitle: 'Leave this try out?',
-  leaveTryoutDesc: 'Your answers are saved and you can continue later, but the timer keeps running.',
+  leaveTryoutDesc: 'You have not finished this try out. Your answers are saved and you can continue later, but the timer keeps running.',
   leaveYes: 'Yes, Leave',
 
   reviewUnavailable: 'The review is not available yet.', finalScore: 'Final Score', all: 'All',
