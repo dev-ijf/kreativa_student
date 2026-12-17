@@ -58,6 +58,18 @@ const id = {
   minutes: 'menit', opens: 'Buka', closes: 'Tutup', score: 'Skor',
   continueOrRetry: 'Lanjutkan / Ulangi', startTryout: 'Mulai Try Out',
 
+  // Start page on phones
+  goodMorning: 'Selamat pagi', goodDay: 'Selamat siang', goodAfternoon: 'Selamat sore', goodEvening: 'Selamat malam',
+  continueLearning: 'Lanjut belajar', setsDone: (done: number, all: number) => `${done} dari ${all} latihan selesai`,
+  latestTryout: 'Try out terakhir', tryoutsTaken: (n: number) => `dari ${n} try out`, topStudents: 'Peringkat teratas',
+  mainPage: 'Halaman utama', accountMenu: 'Menu akun',
+  comingSoon: 'Segera', more: 'Lainnya', moreModulesSoon: 'Modul lain akan muncul di sini.',
+
+  // Display settings in the avatar menu
+  displayMode: 'Mode', lightMode: 'Terang', darkMode: 'Gelap',
+  textSize: 'Ukuran huruf', textSizeName: { normal: 'Normal', large: 'Besar', xlarge: 'Sangat besar' },
+  language: 'Bahasa',
+
   // Diagnostic and practice
   diagnosticDone: 'Diagnostik Selesai!',
   submitFailed: 'Jawaban belum terkirim. Periksa internetmu, lalu tekan kirim lagi. Jawabanmu masih ada di halaman ini.',
@@ -81,6 +93,24 @@ const id = {
   totalSessions: 'Total Sesi', finished: 'Selesai', unfinished: 'Belum Selesai', average: 'Rata-rata',
   noSessions: 'Belum ada sesi tryout', noSessionsDesc: 'Kerjakan tryout dari peta TKA untuk mulai.',
   viewReview: 'Lihat Pembahasan', resume: 'Lanjutkan', official: 'Resmi',
+
+  // Adaptive learning
+  adaptiveIntro: 'Pilih mapel. Tingkat kesulitan soal menyesuaikan kemampuanmu.',
+  noSubjectsTitle: 'Belum ada latihan', noSubjectsDesc: 'Soal untuk kelasmu belum tersedia.',
+  noClassDesc: 'Kelasmu belum terpasang. Hubungi admin sekolah.',
+  recentScores: 'Skor terakhir', firstSession: 'Belum ada sesi. Mulai latihan pertamamu!',
+  backToPractice: 'Kembali ke Latihan', soundOn: 'Aktif', soundOff: 'Mati',
+  practiceHistoryDesc: 'Semua sesi latihan adaptif yang sudah kamu selesaikan',
+  noPracticeSessions: 'Belum ada sesi latihan', noPracticeSessionsDesc: 'Hasil latihanmu akan muncul di sini.',
+  noAnswers: 'Jawaban untuk sesi ini tidak tersedia.', points: 'poin', last30days: '30 hari terakhir',
+  adaptiveErrors: {
+    NO_GRADE: 'Kelasmu belum terpasang. Hubungi admin sekolah.',
+    NO_QUESTIONS: 'Belum ada soal untuk kelasmu di mapel ini.',
+    ALL_ANSWERED: 'Hebat! Semua soal di mapel ini sudah kamu jawab dengan benar.',
+    SESSION_EXPIRED: 'Sesi latihan ini sudah berakhir. Mulai lagi dari halaman Latihan.',
+    SESSION_STORE_UNAVAILABLE: 'Latihan belum bisa dimulai. Coba lagi nanti.',
+    NETWORK: 'Tidak bisa terhubung. Periksa internetmu, lalu coba lagi.',
+  } as Record<string, string>,
   dateLocale: 'id-ID',
 };
 
@@ -134,6 +164,16 @@ const en: typeof id = {
   minutes: 'minutes', opens: 'Opens', closes: 'Closes', score: 'Score',
   continueOrRetry: 'Continue / Retry', startTryout: 'Start Try Out',
 
+  goodMorning: 'Good morning', goodDay: 'Good afternoon', goodAfternoon: 'Good afternoon', goodEvening: 'Good evening',
+  continueLearning: 'Continue learning', setsDone: (done, all) => `${done} of ${all} practice sets done`,
+  latestTryout: 'Latest try out', tryoutsTaken: n => `of ${n} ${n === 1 ? 'try out' : 'try outs'}`, topStudents: 'Top students',
+  mainPage: 'Main page', accountMenu: 'Account menu',
+  comingSoon: 'Soon', more: 'More', moreModulesSoon: 'More modules will appear here.',
+
+  displayMode: 'Mode', lightMode: 'Light', darkMode: 'Dark',
+  textSize: 'Text size', textSizeName: { normal: 'Normal', large: 'Large', xlarge: 'Extra large' },
+  language: 'Language',
+
   diagnosticDone: 'Diagnostic Completed!',
   submitFailed: 'Your answers were not sent. Check your internet, then submit again. Your answers are still on this page.',
   sessionExpired: 'This test session has expired. Reload the page to start again.',
@@ -154,6 +194,23 @@ const en: typeof id = {
   totalSessions: 'Total Sessions', finished: 'Completed', unfinished: 'Unfinished', average: 'Average',
   noSessions: 'No try out sessions yet', noSessionsDesc: 'Start a try out from the TKA map.',
   viewReview: 'View Review', resume: 'Continue', official: 'Official',
+
+  adaptiveIntro: 'Choose a subject. The difficulty adjusts to your ability.',
+  noSubjectsTitle: 'No practice yet', noSubjectsDesc: 'There are no questions for your class yet.',
+  noClassDesc: 'You have not been assigned to a class. Contact your school admin.',
+  recentScores: 'Latest scores', firstSession: 'No sessions yet. Start your first practice!',
+  backToPractice: 'Back to Practice', soundOn: 'On', soundOff: 'Off',
+  practiceHistoryDesc: 'All the adaptive practice sessions you have finished',
+  noPracticeSessions: 'No practice sessions yet', noPracticeSessionsDesc: 'Your practice results will appear here.',
+  noAnswers: 'The answers for this session are not available.', points: 'pts', last30days: 'Last 30 days',
+  adaptiveErrors: {
+    NO_GRADE: 'You have not been assigned to a class. Contact your school admin.',
+    NO_QUESTIONS: 'There are no questions for your class in this subject yet.',
+    ALL_ANSWERED: 'Great! You have answered every question in this subject correctly.',
+    SESSION_EXPIRED: 'This practice session has ended. Start again from the Practice page.',
+    SESSION_STORE_UNAVAILABLE: 'Practice cannot start right now. Try again later.',
+    NETWORK: 'Could not connect. Check your internet, then try again.',
+  },
   dateLocale: 'en-GB',
 };
 
