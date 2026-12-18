@@ -389,7 +389,7 @@ export default function TkaMapPage() {
         {/* On desktop the sidebar already links here; tablet and mobile have no other way in */}
         {!bp.isDesktop && (
           <button
-            onClick={() => router.push('/tka/history')}
+            onClick={() => router.push('/tryout?tab=riwayat')}
             style={{
               flexShrink: 0,
               background: C.surface,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAppSession } from '@/lib/auth-session';
 import { query } from '@/lib/db';
+import { applyPermutation, canonicalAnswer } from '@/lib/tka/answers';
 
 export async function GET(
   req: NextRequest,
@@ -21,8 +22,9 @@ export async function GET(
     stars: number;
     correct_items: number;
     total_items: number;
+    client_meta: { perms?: Record<string, number[]> } | null;
   }>(
-    `SELECT student_id, submitted_at, score_pct::text, stars, correct_items, total_items
+    `SELECT student_id, submitted_at, score_pct::text, stars, correct_items, total_items, client_meta
      FROM tka_sessions WHERE id = $1`,
     [sessionId]
   );
@@ -39,13 +41,14 @@ export async function GET(
     answer_json: unknown;
     steps_json: unknown;
     item_type: string;
+    legacy_key: string | null;
     student_answer: unknown;
     is_correct: boolean | null;
     points: string | null;
   }>(
     `SELECT
        r.item_id::text, r.sort_order,
-       i.stem_html, i.options_json, i.answer_json, i.steps_json, i.item_type,
+       i.stem_html, i.options_json, i.answer_json, i.steps_json, i.item_type, i.legacy_key,
        r.answer_json AS student_answer,
        r.is_correct, r.points::text
      FROM tka_responses r
@@ -56,6 +59,8 @@ export async function GET(
   );
 
   const sess = sessRows[0];
+  // Sessions of the general Try Out store how each item's options were shuffled for this student
+  const perms = sess.client_meta?.perms ?? {};
 
   return NextResponse.json({
     sessionId,
@@ -67,9 +72,10 @@ export async function GET(
       itemId: r.item_id,
       sortOrder: r.sort_order,
       itemType: r.item_type,
+      code: r.legacy_key,
       stemHtml: r.stem_html,
       options: (() => {
-        const raw = r.options_json;
+        const raw = applyPermutation(Array.isArray(r.options_json) ? (r.options_json as unknown[]) : [], perms[r.item_id]);
         if (!Array.isArray(raw) || raw.length === 0) return [];
         const KEYS = ['A','B','C','D','E','F'];
         const first = raw[0];
@@ -86,7 +92,7 @@ export async function GET(
           textHtml: (o.text_html as string) || (o.text as string) || (o.value as string) || (o.content as string) || '',
         }));
       })(),
-      correctAnswer: r.answer_json,
+      correctAnswer: canonicalAnswer(r.item_type, r.answer_json, perms[r.item_id]),
       steps: Array.isArray(r.steps_json) ? r.steps_json : [],
       studentAnswer: r.student_answer,
       isCorrect: r.is_correct,

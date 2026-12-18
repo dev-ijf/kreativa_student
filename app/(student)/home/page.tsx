@@ -259,7 +259,7 @@ export default function HomePage() {
 
       {me?.enrolled && map && history && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-          <button type="button" disabled={busy} onClick={() => go('/tka/history')} style={{ ...card, cursor: 'pointer' }}>
+          <button type="button" disabled={busy} onClick={() => go('/tryout?tab=riwayat')} style={{ ...card, cursor: 'pointer' }}>
             <div style={{ fontSize: fs(13), fontWeight: 600, color: C.textSub }}>{tx.latestTryout}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 2px' }}>
               <span style={{ fontSize: fs(26), fontWeight: 800, lineHeight: 1.1 }}>{scores.length ? `${scores[0]}%` : '–'}</span>

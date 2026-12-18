@@ -1040,6 +1040,16 @@ LIMIT 1
 
 ---
 
+### General Try Out (TKA bank packages)
+
+Fixed packages built from the imported question bank (`BANK_*` programs, scope `full`, `week_id IS NULL`). Not tied to a chapter or schedule. Seed with `scripts/import-tka-master.mjs` then `scripts/build-tka-packages.mjs` (INSERT ... ON CONFLICT DO NOTHING only, dry run by default, `--apply` to write).
+
+- `app/api/tka/tryout-packages/route.ts` — `GET`: subjects and packages for the student's level (from the active enrollment) with attempts, best score, in-progress flag.
+- `app/api/tka/tryout-packages/[formId]/start/route.ts` — `POST`: start or resume a package session. Item order and mc/multi option order are shuffled per session; the shuffle (`client_meta.perms`) is stored on `tka_sessions` so review can replay it. Answer key stays server-side in Redis.
+- Answering, submitting and review reuse `app/api/tka/tryouts/[sessionId]/{answers,submit,review}` (the path param is the session id). Review applies `client_meta.perms` and returns the answer key in the shuffled order.
+- Pages: `/tryout` (tabs Paket and Riwayat), `/tryout/[formId]` (runner, shared `components/tka/TryoutRunner.tsx`), `/tryout/[formId]/review`. `/tka/history` redirects to `/tryout?tab=riwayat`.
+- Codes: package = `tka_tryout_forms.form_code` (e.g. `SD-MAT-P01`); question = `tka_items.legacy_key` (e.g. `SDMAT-1006`, max 20 chars).
+
 ## 14. Environment Variables
 
 ```bash

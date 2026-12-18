@@ -18,6 +18,7 @@ const id = {
   showSolution: 'Lihat pembahasan', hideSolution: 'Sembunyikan pembahasan',
   loading: 'Memuat...',
   tryoutHistory: 'Riwayat',
+  tryout: 'Try Out',
 
   // Error page
   errorGeneric: 'Terjadi kesalahan', errorRetry: 'Terjadi kesalahan. Coba lagi.', tryAgain: 'Coba lagi',
@@ -146,6 +147,7 @@ const en: typeof id = {
   showSolution: 'Show solution', hideSolution: 'Hide solution',
   loading: 'Loading...',
   tryoutHistory: 'History',
+  tryout: 'Try Out',
 
   errorGeneric: 'Something went wrong', errorRetry: 'Something went wrong. Please try again.', tryAgain: 'Try again',
 
