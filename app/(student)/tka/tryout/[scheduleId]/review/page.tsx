@@ -8,6 +8,7 @@ import { useBreakpoint } from '@/hooks/useBreakpoint';
 
 interface ReviewItem {
   itemId: string;
+  code?: string | null;
   sortOrder: number;
   itemType: string;
   stemHtml: string;
@@ -251,7 +252,7 @@ function ReviewContent({ scheduleId }: { scheduleId: string }) {
                       color: item.isCorrect === true ? C.green : item.isCorrect === false ? C.red : C.textSub,
                     }}
                   >
-                    {item.isCorrect === true ? '✓' : item.isCorrect === false ? '✗' : '–'} {tx.questionNo(item.sortOrder + 1)}
+                    {item.isCorrect === true ? '✓' : item.isCorrect === false ? '✗' : '–'} {tx.questionNo(item.sortOrder + 1)}{item.code ? ` · ${item.code}` : ''}
                   </span>
                   {item.points !== null && (
                     <span

@@ -13,7 +13,7 @@ import { useStudentCopy } from '@/lib/student-copy';
 import { useApp } from '@/lib/theme';
 import { usePathname, useRouter } from 'next/navigation';
 
-const PREFETCH_ROUTES = ['/home', '/tka/dashboard', '/tka', '/tka/history', '/tka/leaderboard', '/adaptive/dashboard', '/adaptive', '/adaptive/history', '/adaptive/leaderboard', '/profile'];
+const PREFETCH_ROUTES = ['/home', '/tka/dashboard', '/tka', '/tryout', '/tka/leaderboard', '/adaptive/dashboard', '/adaptive', '/adaptive/history', '/adaptive/leaderboard', '/profile'];
 
 const noSubscribe = () => () => {};
 
@@ -36,11 +36,11 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   }, [pathname, router]);
   // The quiz session screen owns its own chrome (back arrow, time bar, etc.)
   // so we hide the global top bars on mobile/tablet to avoid double headers.
-  const isQuizSession = !!pathname && /^\/(tka\/(practice|tryout)\/[^/]+|adaptive\/\d+)/.test(pathname);
+  const isQuizSession = !!pathname && /^\/(tka\/(practice|tryout)\/[^/]+|tryout\/\d+|adaptive\/\d+)/.test(pathname);
   // A TKA week is a detail page: on mobile it gets a back button and no module menu
   const weekNo = pathname?.match(/^\/tka\/(\d+)$/)?.[1];
   // Same while answering TKA questions: the page sends its progress to the top bar
-  const tkaSession = pathname?.match(/^\/tka\/(practice|tryout)\/[^/]+$/)?.[1];
+  const tkaSession = pathname?.match(/^\/(?:tka\/)?(practice|tryout)\/[^/]+$/)?.[1];
   // These pages only send a note while questions are being answered, not while loading or on the result screen
   const sessionActive = !!tkaSession && headerNote !== null;
   const leaveDesc = tkaSession === 'tryout' ? tx.leaveTryoutDesc : tx.leavePracticeDesc;
@@ -52,7 +52,7 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
     else router.back();
   };
   useUnloadWarning(sessionActive);
-  const leaveNow = useBackGuard(sessionActive, pathname, () => setLeaving({}), '/tka', router.push);
+  const leaveNow = useBackGuard(sessionActive, pathname, () => setLeaving({}), pathname?.startsWith('/tryout/') ? '/tryout' : '/tka', router.push);
 
   const pageContent = (
     <AnimatePresence mode="wait" initial={false}>
